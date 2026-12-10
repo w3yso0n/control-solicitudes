@@ -78,6 +78,12 @@ Referencia de código: `components/MunicipioSelect.tsx`, `components/FilterCombo
 
 Cuando hay más de tres filtros, no van al lado del `h1`. El título ocupa su fila (eyebrow + conteo). Debajo: búsqueda a la izquierda y, en una grilla aparte, los combobox a todo el ancho (`grid-cols-2` / `lg:grid-cols-4` / `xl:grid-cols-7`). Referencia: Consulta de peticiones.
 
+### Descargar Excel en Consulta
+
+- Botón `Button variant="secondary"` con ícono `Download` (16px) alineado a la derecha del título del listado, no junto a los filtros: exporta **todas** las peticiones, sin respetar filtros (lo aclara el `title`).
+- Mientras genera: texto "Generando…" y `disabled` (`opacity-50`). Deshabilitado también mientras carga la lista o si no hay peticiones.
+- El archivo lo arma el servidor (`GET /api/peticiones/exportar`, roles de consulta) y se descarga vía blob; si falla, el error se muestra en la línea de alerta del listado.
+
 ### WhatsApp desde Consulta
 
 Atajo a WhatsApp Web/app (`wa.me`), no Twilio. Icono SVG color `#128C7E` (no emerald). En la columna Teléfono y junto al teléfono del detalle.

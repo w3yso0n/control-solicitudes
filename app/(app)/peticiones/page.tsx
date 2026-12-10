@@ -3,7 +3,7 @@
 import { FilterCombobox } from "@/components/FilterCombobox";
 import { DetallePeticion } from "@/components/peticiones/DetallePeticion";
 import { BotonWhatsApp } from "@/components/peticiones/ModalWhatsApp";
-import { Card, Input } from "@/components/ui";
+import { Button, Card, Input } from "@/components/ui";
 import { CATEGORIA_POR_ID, CATEGORIAS, COLONIA_POR_ID, COMPLEJIDADES, ESTATUS_PETICION, ORIGENES_CAPTURA } from "@/lib/catalogos";
 import {
   DISTRITOS_FEDERALES,
@@ -20,6 +20,7 @@ import {
   puedeAbrirWhatsApp,
   telefonoVisibleConsulta,
 } from "@/lib/whatsapp-acuse";
+import { Download } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -63,6 +64,38 @@ function PeticionesContent() {
   const [origen, setOrigen] = useState(() => searchParams.get("origen") ?? "");
   const [plantillas, setPlantillas] =
     useState<PlantillasConfig>(PLANTILLAS_DEFAULT);
+  const [exportando, setExportando] = useState(false);
+
+  const descargarExcel = useCallback(async () => {
+    setExportando(true);
+    setError("");
+    try {
+      const res = await fetch("/api/peticiones/exportar");
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setError(data.error ?? "No se pudo descargar el Excel");
+        return;
+      }
+      const disposition = res.headers.get("Content-Disposition") ?? "";
+      const nombre =
+        /filename="([^"]+)"/.exec(disposition)?.[1] ??
+        "peticiones-transcritas.xlsx";
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nombre;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("No se pudo descargar el Excel");
+    } finally {
+      setExportando(false);
+    }
+  }, []);
 
   const cargar = useCallback(async () => {
     setError("");
@@ -175,13 +208,26 @@ function PeticionesContent() {
   return (
     <div className="space-y-4">
       <div className="space-y-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-guinda">
-            Gestión y consulta
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
-            {cargando ? "Peticiones" : `${filtradas.length} peticiones`}
-          </h1>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-guinda">
+              Gestión y consulta
+            </p>
+            <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
+              {cargando ? "Peticiones" : `${filtradas.length} peticiones`}
+            </h1>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void descargarExcel()}
+            disabled={exportando || cargando || peticiones.length === 0}
+            className="disabled:opacity-50"
+            title="Descarga todas las peticiones transcritas, sin aplicar filtros"
+          >
+            <Download className="h-4 w-4" aria-hidden />
+            {exportando ? "Generando…" : "Descargar Excel"}
+          </Button>
         </div>
         <div className="space-y-2">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
