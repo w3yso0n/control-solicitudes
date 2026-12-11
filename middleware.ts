@@ -9,7 +9,7 @@ const { auth } = NextAuth(authConfig);
 const HOME_POR_ROL: Record<Rol, string> = {
   territorio: "/territorio",
   cuantiva: "/bandeja",
-  operador: "/cumplimientos",
+  operador: "/peticiones",
   candidata: "/dashboard",
   admin: "/dashboard",
 };

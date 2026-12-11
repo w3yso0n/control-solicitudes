@@ -109,6 +109,7 @@ export async function GET() {
       Responsable: texto(p.responsableNombre),
       "Fecha cumplimiento": p.fechaCumplimiento ?? "",
       "Descripción cumplimiento": texto(p.descripcionCumplimiento),
+      "Resuelto por": texto(p.resueltoPor),
       "Motivo no procede": texto(p.motivoNoProcede),
       Capturista: texto(p.capturistaNombre) || p.capturistaEmail,
       "Subido por": texto(p.subidaPorNombre) || (p.subidaPorEmail ?? ""),

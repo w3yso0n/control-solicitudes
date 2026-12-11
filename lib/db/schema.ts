@@ -177,6 +177,8 @@ export const peticiones = pgTable(
     cerradoPor: uuid("cerrado_por").references(() => users.id, {
       onDelete: "set null",
     }),
+    /** Texto libre: persona, área o dependencia que resolvió en campo. */
+    resueltoPor: text("resuelto_por"),
     motivoNoProcede: text("motivo_no_procede"),
     costoEstimado: text("costo_estimado"),
     responsableAsignado: text("responsable_asignado"),

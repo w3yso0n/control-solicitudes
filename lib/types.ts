@@ -270,6 +270,8 @@ export type PeticionConsultaDto = {
   responsableAsignado: string | null;
   responsableNombre: string | null;
   cerradoPor: string | null;
+  cerradoPorNombre: string | null;
+  resueltoPor: string | null;
   capturistaNombre: string | null;
   capturistaEmail: string;
   subidaPorNombre: string | null;

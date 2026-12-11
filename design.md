@@ -52,7 +52,7 @@ Después de una acción que sí persistió (guardar captura, actualizar folio). 
 - Título `text-sm font-semibold`, cuerpo `text-sm text-zinc-600`. Botón primary “Listo”. Escape, clic en overlay o auto-cierre ~3.2s.
 - Motion (excepción al “no bounce” global, solo este aviso): la card entra con rebote `~620ms` (`aviso-exito-bounce`: scale 0.68 → 1.08 → 0.96 → 1). El círculo del ícono hace pop con overshoot. El anillo y la palomita se dibujan (`stroke-dashoffset`). Sale `450ms ease-out` (scale 0.92 + fade), no rebote al cerrar. Respetar `prefers-reduced-motion` (sin animación).
 - Copy distinto para alta vs edición. Implementación: `components/AvisoExito.tsx` + keyframes en `app/globals.css`.
-- Tras captura (alta o guardar cambios), al cerrar el aviso se navega a Consulta (`/peticiones`). La salida del overlay (450ms) termina antes del cambio de ruta.
+- Tras captura (alta o guardar cambios), al cerrar el aviso se navega a Peticiones (`/peticiones`). La salida del overlay (450ms) termina antes del cambio de ruta.
 
 ### Select / combobox
 
@@ -76,19 +76,19 @@ Referencia de código: `components/MunicipioSelect.tsx`, `components/FilterCombo
 
 ### Cabecera de listado con muchos filtros
 
-Cuando hay más de tres filtros, no van al lado del `h1`. El título ocupa su fila (eyebrow + conteo). Debajo: búsqueda a la izquierda y, en una grilla aparte, los combobox a todo el ancho (`grid-cols-2` / `lg:grid-cols-4` / `xl:grid-cols-7`). Referencia: Consulta de peticiones.
+Cuando hay más de tres filtros, no van al lado del `h1`. El título ocupa su fila (eyebrow + conteo). Debajo: búsqueda a la izquierda y, en una grilla aparte, los combobox a todo el ancho (`sm:grid-cols-2` / `lg:grid-cols-5`). Referencia: Peticiones.
 
-### Descargar Excel en Consulta
+### Descargar Excel en Peticiones
 
 - Botón `Button variant="secondary"` con ícono `Download` (16px) alineado a la derecha del título del listado, no junto a los filtros: exporta **todas** las peticiones, sin respetar filtros (lo aclara el `title`).
 - Mientras genera: texto "Generando…" y `disabled` (`opacity-50`). Deshabilitado también mientras carga la lista o si no hay peticiones.
 - El archivo lo arma el servidor (`GET /api/peticiones/exportar`, roles de consulta) y se descarga vía blob; si falla, el error se muestra en la línea de alerta del listado.
 
-### WhatsApp desde Consulta
+### WhatsApp desde Peticiones
 
 Atajo a WhatsApp Web/app (`wa.me`), no Twilio. Icono SVG color `#128C7E` (no emerald). En la columna Teléfono y junto al teléfono del detalle.
 
-- En Consulta (lista): píldora compacta `rounded-[999px]`, degradado `135deg` `#25D366` → `#128C7E`, texto blanco 13px/500 con el teléfono y el ícono al final, padding `6px 14px`, sombra `0 3px 8px rgba(18,140,126,0.3)`. Si el escenario es D o no hay número, se muestra el texto “Sin teléfono” sin botón.
+- En Peticiones (lista): píldora compacta `rounded-[999px]`, degradado `135deg` `#25D366` → `#128C7E`, texto blanco 13px/500 con el teléfono y el ícono al final, padding `6px 14px`, sombra `0 3px 8px rgba(18,140,126,0.3)`. Si el escenario es D o no hay número, se muestra el texto “Sin teléfono” sin botón.
 - En el detalle: botón circular `h-8 w-8`, hover `bg-[#128C7E]/10`.
 - Modal `z-[60]` en portal a `document.body` (no vive dentro de la fila de la tabla: si no, el clic del combobox abre el detalle). Overlay tinta, Card `max-w-lg`, combobox de plantilla A/B/C (canon FilterCombobox). Las plantillas disponibles siguen el escenario de captura: A solo A; B permite A y B; C solo C. Si solo hay una opción, el combobox va bloqueado (como en bandeja cuando quien envía es el peticionario).
 - Placeholders `{nombre}` `{folio}` `{tema}` `{remitente}` de Configuración → Acuses. El destinatario (peticionario / remitente / ambos) ya no es editable ahí: A y C son un solo textarea, B siempre son dos (peticionario y remitente), D no tiene editor porque no abre chat.
@@ -99,15 +99,14 @@ Implementación: `components/peticiones/ModalWhatsApp.tsx`, `lib/whatsapp-acuse.
 
 Los overlays (aviso de éxito, detalle, documento ampliado) bloquean el scroll con un contador (`lib/body-scroll-lock.ts`), no con `overflow: hidden` suelto. Así un modal encima de otro no deja el `body` trabado. Al cambiar de ruta, `AppShell` llama `resetBodyScroll()`. Un overlay que está saliendo (fade 450ms) usa `pointer-events-none` para no comerse la rueda.
 
-### Decisión binaria en modal (Procede / No procede)
+### Marcar como cumplida (un solo paso, sin decisión previa)
 
-Cuando un modal pide elegir entre dos desenlaces excluyentes de una acción (ej. pipeline de campaña: marcar cumplida vs. no procede), no se apilan dos formularios completos uno tras otro. Referencia: `components/cumplimientos/AccionCumplimiento.tsx`.
+Cerrar una petición es **una sola acción**: "Marcar como cumplida" con su evidencia. No hay decisión "Procede / No procede" ni paso previo obligatorio ("Pasar a en gestión"): todas las peticiones se atienden, y el doble paso confundía. Referencia: `components/resoluciones/PanelCaso.tsx`, que comparten Resoluciones y Peticiones.
 
-- Paso 1: dos botones grandes lado a lado (`grid-cols-2`), mismo tamaño, `rounded-2xl border px-4 py-3 text-sm font-semibold`. Icono `Check`/`X` de `lucide-react` + label corto ("Procede" / "No procede"). Sin seleccionar: `border-zinc-200 bg-white text-zinc-700`. Al elegir uno, ese botón toma color de estado (`emerald-600` para la opción positiva, `guinda` para la negativa) con `aria-pressed`; el otro se queda neutro. Tocar el botón activo de nuevo lo deselecciona (colapsa el formulario).
-- Paso 2: solo el formulario de la opción elegida aparece debajo, envuelto en una card sutil con el tinte del estado (`border-emerald-100 bg-emerald-50/40` o `border-guinda/15 bg-guinda/[0.03]`). Nunca se muestran los dos formularios a la vez.
-- El botón de confirmar del formulario hereda el color de la decisión (verde para cumplida, guinda para no procede), `w-full`, para que quede clara la relación con el botón elegido arriba.
-- Acciones previas al paso de decisión (ej. "Pasar a en gestión") van solas, arriba, como un único botón — son un paso distinto, no compiten con la decisión binaria.
-- Acciones secundarias que no son parte del desenlace (ej. "Reclasificar complejidad") van colapsadas al fondo del modal detrás de un disclosure discreto (`text-xs text-zinc-500` + `ChevronDown` que rota), fuera del flujo principal.
+- El formulario aparece directo en el panel si el caso está pendiente: card con tinte emerald (`border-emerald-100 bg-emerald-50/40`), fecha + quién lo resolvió en `sm:grid-cols-2`, "Qué se hizo" y la zona de evidencia (botón punteado `border-dashed` + vista previa local).
+- El botón de confirmar es emerald, `w-full`, con ícono `Check`. Deshabilitado mientras falte algo y el texto de abajo dice exactamente qué falta (no se valida al hacer clic).
+- Acciones secundarias (ej. "Reclasificar complejidad", solo operador/admin) van colapsadas al fondo detrás de un disclosure discreto (`text-xs text-zinc-500` + `ChevronDown` que rota).
+- Los registros viejos en "en gestión" cuentan como pendientes (se ve su badge sky en la tabla), y los viejos "no procede" solo se muestran en lectura con su motivo.
 
 ### Reportes: pantalla densa vs. documento de impresión
 
@@ -178,3 +177,25 @@ Para un camino alterno que debe verse pero sin competir con la acción principal
 - Separador "o" (línea `zinc-200` + texto 12px en mayúsculas) entre el formulario y la tarjeta.
 - Tarjeta `<Link>` blanca, `rounded-2xl`, borde `zinc-200`: ícono en círculo `bg-guinda/10 text-guinda`, título `text-sm font-semibold`, ayuda `text-xs text-zinc-500` y flecha guinda a la derecha.
 - Hover: borde `guinda/40`, fondo `guinda/[0.03]` y la flecha avanza 2px (`150ms ease-out`). No usar otro botón sólido guinda: el principal es "Entrar".
+
+### Resoluciones `/resoluciones` (buscar caso + marcar cumplida)
+
+Pantalla sencilla para Capturista (y Admin): búsqueda primero, sin filtros. Sirve para atender a quien pregunta "¿cómo va mi queja?" y para marcar un caso como cumplido con su evidencia. Implementación: `app/(app)/resoluciones/page.tsx` + `components/resoluciones/` (`PanelCaso`, `estatus.tsx`) + `lib/busqueda-peticion.ts`.
+
+- **Buscador grande** (`py-3.5`, ícono `Search` 18px a la izquierda, X para limpiar) con `autoFocus`. Busca por folio, nombre del ciudadano o remitente, teléfono (con 4+ dígitos), descripción, domicilio, municipio y "resuelto por". Sin acentos, y cada palabra puede estar en cualquier orden ("juan perez" encuentra "Pérez López, Juan"). El mismo buscador (`buscarPeticiones`) se usa en Peticiones, y también busca categoría, subcategoría y colonia.
+- **Pestañas** Todas / Pendientes / Cumplidas, con la misma anatomía que Usuarios y contadores sobre el resultado de la búsqueda. En Pendientes se ordena de la más vieja a la más nueva.
+- **Lista**: filas `divide-y` dentro de una `Card`, no una tabla: folio mono guinda + badge de estatus, nombre `font-medium`, y una línea gris con municipio · categoría · descripción. A la derecha la fecha y la antigüedad ("Abierta hace 32 días"). Máximo 60 filas, con aviso para afinar.
+- **Badge de estatus** (`BadgeEstatus`): recibida zinc, en gestión sky, cumplida emerald, no procede guinda, compromiso ambar. Se usa también en la tabla de Peticiones.
+- **Panel del caso** (modal `max-w-2xl`): quién es y qué pidió → **Cómo va** (una línea: "Pendiente · abierta hace N días" o "Cumplida el … · se resolvió en N días") → **Movimientos** (línea de tiempo con los registros de Auditoría de esa petición) → evidencia o formulario "Marcar como cumplida" (ver patrón arriba).
+- Evidencia: varias fotos o videos con vista previa local. Al guardar se sube primero la evidencia (un archivo por petición HTTP) y después se cierra el caso: si falla la subida, el caso no se cierra a medias. Ya cumplida, se puede **agregar o quitar evidencia** desde el mismo panel. Tras guardar se muestra `AvisoExito`.
+- `?folio=XXXX` abre el caso directo.
+
+### Peticiones `/peticiones` (antes Consulta + Cumplimientos)
+
+Una sola pantalla para ver y atender todas las peticiones. `/cumplimientos` redirige aquí (`next.config.ts`), y `?vista=sin_cumplir` se lee como Pendientes. Implementación: `app/(app)/peticiones/page.tsx`.
+
+- Cabecera: eyebrow + `h1` "Peticiones" + conteo (total · pendientes · cumplidas) y "Descargar Excel" a la derecha. Debajo, búsqueda + 9 filtros en grilla (ver "Cabecera de listado con muchos filtros").
+- Pestañas Todas / Pendientes / Cumplidas (anatomía de Usuarios, con contador). En Cumplidas, toggle secundario Lista / Fotos (pill `bg-zinc-900` activo), las fotos son el mosaico de evidencia.
+- Tabla: la fila completa abre el panel. Checkbox y teléfono/WhatsApp hacen `stopPropagation`. En Pendientes: columna "Asignado", selección múltiple + barra "Asignar a…" (operador/admin) y botón "Marcar cumplida" por fila.
+- Panel: `PanelCaso` con `captura` → pestañas internas "Avance" / "Datos de captura" (`components/peticiones/DatosCaptura.tsx`: escaneo ampliable, transcripción, todos los campos, WhatsApp). Pie con "Ver lote" / "Editar captura" para capturista y admin. Candidata: `soloLectura` (sin formulario, sin quitar/agregar evidencia, sin reclasificar).
+- El balance y el mapa de cumplidas viven en el Dashboard, no aquí.

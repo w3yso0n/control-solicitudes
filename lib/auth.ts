@@ -85,6 +85,11 @@ export function puedeOperarCumplimiento(role: Rol): boolean {
   return role === "operador" || role === "admin";
 }
 
+/** Resoluciones: buscar casos y registrar cómo se resolvieron. */
+export function puedeResolver(role: Rol): boolean {
+  return role === "cuantiva" || role === "operador" || role === "admin";
+}
+
 export function puedeVerCumplimientos(role: Rol): boolean {
   return role === "operador" || role === "candidata" || role === "admin";
 }
@@ -132,6 +137,18 @@ export async function requireCumplimientos(): Promise<
   const user = await getCurrentUser();
   if (!user) return { error: "No autenticado", status: 401 };
   if (!puedeVerCumplimientos(user.role)) {
+    return { error: "No autorizado", status: 403 };
+  }
+  return { user };
+}
+
+export async function requireResolucion(): Promise<
+  | { user: CurrentUser }
+  | { error: string; status: 401 | 403 }
+> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "No autenticado", status: 401 };
+  if (!puedeResolver(user.role)) {
     return { error: "No autorizado", status: 403 };
   }
   return { user };

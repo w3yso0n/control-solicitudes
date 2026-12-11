@@ -666,6 +666,7 @@ function toConsultaDto(
   capturista: { displayName: string | null; email: string },
   territorio: { displayName: string | null; email: string } | null,
   responsableNombre: string | null = null,
+  cerradoPorNombre: string | null = null,
 ): PeticionConsultaDto {
   const dto = toCapturaDto(row, lote.id);
   return {
@@ -687,6 +688,8 @@ function toConsultaDto(
     responsableAsignado: row.responsableAsignado,
     responsableNombre,
     cerradoPor: row.cerradoPor,
+    cerradoPorNombre,
+    resueltoPor: row.resueltoPor,
     capturistaNombre: capturista.displayName,
     capturistaEmail: capturista.email,
     subidaPorNombre: territorio?.displayName ?? null,
@@ -727,7 +730,7 @@ export async function listPeticiones(): Promise<PeticionConsultaDto[]> {
   const opIds = [
     ...new Set(
       rows
-        .map((r) => r.peticion.responsableAsignado)
+        .flatMap((r) => [r.peticion.responsableAsignado, r.peticion.cerradoPor])
         .filter((id): id is string => typeof id === "string" && UUID_RE.test(id)),
     ),
   ];
@@ -755,6 +758,9 @@ export async function listPeticiones(): Promise<PeticionConsultaDto[]> {
       r.territorio,
       r.peticion.responsableAsignado
         ? (opMap.get(r.peticion.responsableAsignado) ?? null)
+        : null,
+      r.peticion.cerradoPor
+        ? (opMap.get(r.peticion.cerradoPor) ?? null)
         : null,
     ),
   );
@@ -785,16 +791,19 @@ export async function getPeticionConsultaById(id: string) {
     .limit(1);
   const row = rows[0];
   if (!row) return null;
-  let responsableNombre: string | null = null;
-  const rid = row.peticion.responsableAsignado;
-  if (rid && UUID_RE.test(rid)) {
+  const nombreDeUsuario = async (uid: string | null) => {
+    if (!uid || !UUID_RE.test(uid)) return null;
     const op = await db
       .select({ displayName: users.displayName, email: users.email })
       .from(users)
-      .where(eq(users.id, rid))
+      .where(eq(users.id, uid))
       .limit(1);
-    if (op[0]) responsableNombre = op[0].displayName?.trim() || op[0].email;
-  }
+    return op[0] ? op[0].displayName?.trim() || op[0].email : null;
+  };
+  const responsableNombre = await nombreDeUsuario(
+    row.peticion.responsableAsignado,
+  );
+  const cerradoPorNombre = await nombreDeUsuario(row.peticion.cerradoPor);
   return toConsultaDto(
     row.peticion,
     row.doc,
@@ -802,5 +811,6 @@ export async function getPeticionConsultaById(id: string) {
     row.capturista,
     row.territorio,
     responsableNombre,
+    cerradoPorNombre,
   );
 }

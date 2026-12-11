@@ -1,13 +1,12 @@
 import { requireOperador } from "@/lib/auth";
-import {
-  marcarCumplida,
-  marcarNoProcede,
-  moverAEnGestion,
-  reclasificarComplejidad,
-} from "@/lib/services/cumplimientos";
+import { reclasificarComplejidad } from "@/lib/services/cumplimientos";
 import type { Complejidad } from "@/lib/types";
 import { NextRequest, NextResponse } from "next/server";
 
+/**
+ * Acciones de operador sobre una petición. Marcar cumplida y la evidencia
+ * viven en /api/resoluciones/[id].
+ */
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -22,41 +21,15 @@ export async function POST(
     const body = (await request.json()) as Record<string, unknown>;
     const accion = typeof body.accion === "string" ? body.accion : "";
 
-    let result:
-      | { error: string; status: 400 | 404 }
-      | { peticion: unknown };
-
-    if (accion === "en_gestion") {
-      result = await moverAEnGestion(authz.user.id, id);
-    } else if (accion === "no_procede") {
-      result = await marcarNoProcede(
-        authz.user.id,
-        id,
-        typeof body.motivo === "string" ? body.motivo : "",
-      );
-    } else if (accion === "cumplida") {
-      result = await marcarCumplida(authz.user.id, id, {
-        fechaCumplimiento:
-          typeof body.fechaCumplimiento === "string"
-            ? body.fechaCumplimiento
-            : "",
-        descripcionCumplimiento:
-          typeof body.descripcionCumplimiento === "string"
-            ? body.descripcionCumplimiento
-            : "",
-      });
-    } else if (accion === "reclasificar") {
-      result = await reclasificarComplejidad(
-        authz.user.id,
-        id,
-        (typeof body.complejidad === "string"
-          ? body.complejidad
-          : "") as Complejidad,
-      );
-    } else {
+    if (accion !== "reclasificar") {
       return NextResponse.json({ error: "Acción no válida" }, { status: 400 });
     }
 
+    const result = await reclasificarComplejidad(
+      authz.user.id,
+      id,
+      (typeof body.complejidad === "string" ? body.complejidad : "") as Complejidad,
+    );
     if ("error" in result) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
@@ -64,7 +37,7 @@ export async function POST(
   } catch (error) {
     console.error("[API] POST /api/cumplimientos/[id]:", error);
     return NextResponse.json(
-      { error: "Error al actualizar el cumplimiento" },
+      { error: "Error al actualizar la petición" },
       { status: 500 },
     );
   }

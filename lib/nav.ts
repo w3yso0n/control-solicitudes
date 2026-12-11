@@ -23,16 +23,18 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/bandeja", label: "Bandeja", roles: ["cuantiva", "admin"], grupo: "operacion" },
   { href: "/digitales", label: "Digitales", roles: ["cuantiva", "admin"], grupo: "operacion" },
   {
-    href: "/cumplimientos",
-    label: "Cumplimientos",
-    roles: ["operador", "candidata", "admin"],
+    // Une las antiguas Consulta y Cumplimientos.
+    href: "/peticiones",
+    label: "Peticiones",
+    roles: ["cuantiva", "operador", "candidata", "admin"],
     grupo: "operacion",
   },
   {
-    href: "/peticiones",
-    label: "Consulta",
-    roles: ["cuantiva", "operador", "candidata", "admin"],
-    grupo: "consulta",
+    // Vista sencilla para capturistas: buscar, marcar cumplida, evidencia.
+    href: "/resoluciones",
+    label: "Resoluciones",
+    roles: ["cuantiva", "admin"],
+    grupo: "operacion",
   },
   { href: "/usuarios", label: "Usuarios", roles: ["admin"], grupo: "admin" },
   { href: "/configuracion", label: "Configuración", roles: ["admin"], grupo: "admin" },
@@ -52,9 +54,6 @@ export function puedeVer(rol: Rol, href: string): boolean {
     if (href.startsWith("/territorio")) return rol === "territorio" || rol === "admin";
     if (href.startsWith("/bandeja")) return rol === "cuantiva" || rol === "admin";
     if (href.startsWith("/digitales")) return rol === "cuantiva" || rol === "admin";
-    if (href.startsWith("/cumplimientos")) {
-      return rol === "operador" || rol === "candidata" || rol === "admin";
-    }
     if (href.startsWith("/usuarios")) return rol === "admin";
     if (href.startsWith("/reportes")) return rol === "candidata" || rol === "admin";
     return false;

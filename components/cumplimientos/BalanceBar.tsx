@@ -24,28 +24,22 @@ export function BalanceBar({
       key: "cumplidas",
       label: "Cumplidas",
       value: balance.cumplidas,
-      href: "/cumplimientos?vista=cumplidas",
+      href: "/peticiones?vista=cumplidas",
       className: "bg-emerald-600",
-    },
-    {
-      key: "enGestion",
-      label: "En gestión",
-      value: balance.enGestion,
-      href: "/cumplimientos?vista=sin_cumplir&estatus=en_gestion",
-      className: "bg-sky-500",
     },
     {
       key: "pendientes",
       label: "Pendientes",
-      value: balance.pendientes,
-      href: "/cumplimientos?vista=sin_cumplir&estatus=recibida",
+      // "En gestión" ya no es un paso aparte: cuenta como pendiente.
+      value: balance.pendientes + balance.enGestion,
+      href: "/peticiones?vista=pendientes",
       className: "bg-ambar",
     },
     {
       key: "compromisos",
       label: "Compromisos",
       value: balance.compromisos,
-      href: "/cumplimientos?vista=balance",
+      href: "/peticiones?estatus=compromiso_gobierno",
       className: "bg-guinda",
     },
   ];
@@ -66,7 +60,7 @@ export function BalanceBar({
           </p>
         </div>
         <Link
-          href="/cumplimientos?vista=sin_cumplir&complejidad=simple"
+          href="/peticiones?vista=pendientes&complejidad=simple"
           className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-800 hover:bg-sky-100"
         >
           {balance.simplesPendientes} simples pendientes
@@ -99,12 +93,6 @@ export function BalanceBar({
             {s.label.toLowerCase()}
           </Link>
         ))}
-        {balance.noProcede > 0 ? (
-          <span className="text-zinc-400">
-            <strong className="tabular-nums">{balance.noProcede}</strong> no
-            proceden
-          </span>
-        ) : null}
       </div>
     </Card>
   );

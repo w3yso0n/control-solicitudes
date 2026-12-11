@@ -10,6 +10,13 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // Cumplimientos y Consulta ahora son una sola pantalla: Peticiones.
+      { source: "/cumplimientos", destination: "/peticiones", permanent: false },
+      {
+        source: "/cumplimientos/:path*",
+        destination: "/peticiones",
+        permanent: false,
+      },
       { source: "/cuantiva", destination: "/bandeja", permanent: false },
       {
         source: "/cuantiva/:path*",

@@ -1,16 +1,20 @@
-import { requireOperador } from "@/lib/auth";
-import { agregarEvidencia, eliminarEvidencia } from "@/lib/services/cumplimientos";
-import { saveEvidenciaFile } from "@/lib/uploads";
+import { requireResolucion } from "@/lib/auth";
+import {
+  agregarEvidenciaResolucion,
+  quitarEvidenciaResolucion,
+} from "@/lib/services/resoluciones";
+import { removeUploadByStorageKey, saveEvidenciaFile } from "@/lib/uploads";
 import { NextRequest, NextResponse } from "next/server";
 
 export const maxDuration = 60;
 
+/** Un archivo por petición HTTP (el cliente sube varios en secuencia). */
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const authz = await requireOperador();
+    const authz = await requireResolucion();
     if ("error" in authz) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
@@ -30,13 +34,18 @@ export async function POST(
       return NextResponse.json({ error: saved.error }, { status: 400 });
     }
 
-    const result = await agregarEvidencia(authz.user.id, id, saved.storageKey);
+    const result = await agregarEvidenciaResolucion(
+      authz.user.id,
+      id,
+      saved.storageKey,
+    );
     if ("error" in result) {
+      await removeUploadByStorageKey(saved.storageKey);
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
     return NextResponse.json({ success: true, urls: result.urls });
   } catch (error) {
-    console.error("[API] POST /api/cumplimientos/[id]/evidencia:", error);
+    console.error("[API] POST /api/resoluciones/[id]/evidencia:", error);
     return NextResponse.json(
       { error: "Error al subir la evidencia" },
       { status: 500 },
@@ -49,7 +58,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const authz = await requireOperador();
+    const authz = await requireResolucion();
     if ("error" in authz) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
@@ -64,13 +73,13 @@ export async function DELETE(
       );
     }
 
-    const result = await eliminarEvidencia(authz.user.id, id, url);
+    const result = await quitarEvidenciaResolucion(authz.user.id, id, url);
     if ("error" in result) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
     return NextResponse.json({ success: true, urls: result.urls });
   } catch (error) {
-    console.error("[API] DELETE /api/cumplimientos/[id]/evidencia:", error);
+    console.error("[API] DELETE /api/resoluciones/[id]/evidencia:", error);
     return NextResponse.json(
       { error: "Error al eliminar la evidencia" },
       { status: 500 },

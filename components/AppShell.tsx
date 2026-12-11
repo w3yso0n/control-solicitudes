@@ -6,8 +6,8 @@ import { useSession } from "@/lib/session";
 import type { Rol } from "@/lib/types";
 import {
   BarChart3,
-  BadgeCheck,
   ClipboardList,
+  FileSearch,
   FolderOpen,
   Globe,
   Inbox,
@@ -31,7 +31,7 @@ const ICONS: Record<string, typeof LayoutDashboard> = {
   "/territorio": FolderOpen,
   "/bandeja": Inbox,
   "/digitales": Globe,
-  "/cumplimientos": BadgeCheck,
+  "/resoluciones": FileSearch,
   "/peticiones": ClipboardList,
   "/usuarios": Users,
   "/configuracion": Settings,

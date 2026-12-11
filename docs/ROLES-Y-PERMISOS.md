@@ -24,7 +24,7 @@ Una petición ciudadana entra (en papel o por internet), **se captura**, **se ge
 |---|---|---|
 | Capturista Territorio | Sube las fotos/escaneos de las peticiones recibidas en eventos | Captura de lotes |
 | Capturista | Transcribe cada documento, le da folio y revisa las solicitudes digitales | Bandeja |
-| Operador de cumplimiento | Atiende las peticiones hasta cumplirlas y sube la evidencia | Cumplimientos |
+| Operador de cumplimiento | Atiende las peticiones hasta cumplirlas y sube la evidencia | Peticiones (pendientes) |
 | Candidata | Ve resultados, mapa y reportes (solo lectura) | Dashboard |
 | Administrador | Todo lo anterior, más usuarios, configuración y auditoría | Dashboard |
 
@@ -41,8 +41,8 @@ Además existe el **ciudadano**, que no tiene cuenta: entra al portal público `
 | Captura de lotes | Sus lotes | - | - | - | Todos los lotes |
 | Bandeja | - | Capturar | - | - | Capturar |
 | Digitales | - | Aceptar / descartar | - | - | Aceptar / descartar |
-| Cumplimientos | - | - | Operar | Solo lectura | Operar |
-| Consulta (peticiones) | - | Ver y editar captura | Ver | Ver | Ver y editar captura |
+| Peticiones (antes Consulta + Cumplimientos) | - | Ver, editar captura y marcar cumplida | Marcar cumplida y asignar | Solo lectura | Todo |
+| Resoluciones | - | Buscar y marcar cumplida | - | - | Buscar y marcar cumplida |
 | Usuarios | - | - | - | - | Sí |
 | Configuración | - | - | - | - | Sí |
 | Auditoría | - | - | - | - | Sí |
@@ -81,7 +81,10 @@ Es el equipo que convierte los papeles en peticiones con folio.
   - **Aceptar** crea la petición con folio.
   - **Descartar** la elimina de la cola sin crear petición.
   - Tiene un contador de pendientes en el menú.
-- **Consulta**: busca peticiones por folio, nombre o texto, y puede abrir "Editar captura" o "Ver lote" para corregir.
+- **Peticiones**: lista completa con buscador y filtros. Al abrir una petición ve su avance y sus datos de captura, y puede "Editar captura" o "Ver lote" para corregir.
+- **Resoluciones** (su pantalla sencilla): busca un caso por folio, nombre o teléfono para ver cómo va (avance y movimientos), por ejemplo cuando alguien viene a preguntar por su queja.
+  - **Marcar como cumplida** en un solo paso: fecha, qué se hizo, quién lo resolvió y fotos/video de evidencia.
+  - En casos ya cumplidos puede **agregar o quitar evidencia**.
 - Puede **eliminar lotes** desde la bandeja (por ejemplo, un lote subido por error).
 
 > Mensaje para la capacitación: "La calidad de todo el sistema depende de que la categoría, la complejidad y la ubicación estén bien capturadas."
@@ -90,17 +93,17 @@ Es el equipo que convierte los papeles en peticiones con folio.
 
 Es el equipo que resuelve las peticiones.
 
-- **Cumplimientos**, con cuatro vistas: Sin cumplir, Cumplidas, No procede y Panel de balance.
-- **Flujo de estatus** de una petición:
+- **Peticiones** (al entrar abre en la pestaña Pendientes): pestañas Todas, Pendientes y Cumplidas (en lista o en fotos), con buscador (folio, nombre, teléfono) y filtros por zona, categoría, estatus, complejidad, urgencia, origen y evento. El balance y el mapa de cumplidas están en el Dashboard.
+- **Flujo de estatus** de una petición (un solo paso, todas se atienden):
   ```
-  Recibida ──> En gestión ──> Cumplida
-      └────────────┴──────> No procede
+  Pendiente ──(marcar como cumplida + evidencia)──> Cumplida
   ```
-  - Para marcarla **cumplida**, primero tiene que estar **en gestión**.
-  - **No procede** se puede marcar desde recibida o en gestión.
-- **Adjuntar evidencia** (fotos/video) del cumplimiento, y eliminarla si se subió mal.
-- **Asignar peticiones** a un operador (selección múltiple en "Sin cumplir").
-- **Dashboard** y **Consulta** en modo lectura.
+  - "Marcar cumplida" abre el panel del caso: fecha, qué se hizo, quién lo resolvió y fotos/video.
+  - Ya no existen "Procede / No procede" ni el paso previo "Pasar a en gestión". Los registros viejos en "en gestión" cuentan como pendientes.
+- **Evidencia** (fotos/video): se sube al marcarla cumplida y se puede agregar o quitar después.
+- **Reclasificar complejidad** desde el panel del caso (al fondo, colapsado).
+- **Asignar peticiones** a un operador (selección múltiple en "Pendientes").
+- **Dashboard** en modo lectura.
 - Importante: solo entran al flujo de cumplimiento las peticiones **simples** y **medias**. Las **estructurales** se consideran compromiso de gobierno y no se operan aquí.
 
 > Mensaje para la capacitación: "Sin evidencia no hay cumplimiento. La foto es la prueba ante la candidata."
@@ -111,8 +114,7 @@ Es el perfil de visualización para Beatriz Mojica y su equipo cercano.
 
 - **Dashboard**: vista "Escucha" (lo que pide la gente) y "Cumplidas" (lo que ya se resolvió), con mapa de Guerrero y municipios foco.
 - **Reportes**: por periodo (7 días, 30 días, acumulado o rango personalizado), volumen por zona contra el periodo anterior, distribución temática, intermediarios. Botón **Imprimir / PDF**.
-- **Cumplimientos** en **solo lectura** (ve el avance y la evidencia, pero no cambia estatus).
-- **Consulta** de peticiones en lectura.
+- **Peticiones** en **solo lectura**: ve el avance, los movimientos, la evidencia y los datos de captura, pero no cambia nada.
 - No captura, no edita, no administra.
 
 ### 4.5 Administrador
