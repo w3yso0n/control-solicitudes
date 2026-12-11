@@ -30,10 +30,10 @@ export const NAV_ITEMS: NavItem[] = [
     grupo: "operacion",
   },
   {
-    // Vista sencilla para capturistas: buscar, marcar cumplida, evidencia.
+    // Vista sencilla para capturistas y territorio: buscar, marcar cumplida, evidencia.
     href: "/resoluciones",
     label: "Resoluciones",
-    roles: ["cuantiva", "admin"],
+    roles: ["territorio", "cuantiva", "admin"],
     grupo: "operacion",
   },
   { href: "/usuarios", label: "Usuarios", roles: ["admin"], grupo: "admin" },

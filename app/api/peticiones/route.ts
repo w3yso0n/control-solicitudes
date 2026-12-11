@@ -1,12 +1,16 @@
-import { requireConsulta } from "@/lib/auth";
+import { getCurrentUser, puedeConsultar, puedeResolver } from "@/lib/auth";
 import { listPeticiones } from "@/lib/services/peticiones";
 import { NextResponse } from "next/server";
 
 export async function GET() {
   try {
-    const authz = await requireConsulta();
-    if ("error" in authz) {
-      return NextResponse.json({ error: authz.error }, { status: authz.status });
+    // También la usa la pantalla Resoluciones (Territorio incluido) para buscar.
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+    }
+    if (!puedeConsultar(user.role) && !puedeResolver(user.role)) {
+      return NextResponse.json({ error: "No autorizado" }, { status: 403 });
     }
 
     const rows = await listPeticiones();

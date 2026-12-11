@@ -42,7 +42,7 @@ Además existe el **ciudadano**, que no tiene cuenta: entra al portal público `
 | Bandeja | - | Capturar | - | - | Capturar |
 | Digitales | - | Aceptar / descartar | - | - | Aceptar / descartar |
 | Peticiones (antes Consulta + Cumplimientos) | - | Ver, editar captura y marcar cumplida | Marcar cumplida y asignar | Solo lectura | Todo |
-| Resoluciones | - | Buscar y marcar cumplida | - | - | Buscar y marcar cumplida |
+| Resoluciones | Buscar y marcar cumplida | Buscar y marcar cumplida | - | - | Buscar y marcar cumplida |
 | Usuarios | - | - | - | - | Sí |
 | Configuración | - | - | - | - | Sí |
 | Auditoría | - | - | - | - | Sí |
@@ -63,7 +63,8 @@ Es el equipo que está en campo, en los eventos y giras.
 - **Ver su historial de lotes** y el detalle de cada uno (archivos, estado).
 - **Eliminar sus propios lotes** (no los de otros).
 - Puede trabajar también desde la **app móvil** (mismo usuario y contraseña).
-- **No ve** peticiones, folios, dashboard ni datos de ciudadanos.
+- **Resoluciones / Subir evidencia** (en la web y en la app, botón verde arriba del formulario de lotes): busca una petición por folio, nombre o teléfono, sube fotos o video de cómo quedó y la marca como cumplida. Para eso ve los datos de esa petición (nombre, municipio, qué pidió) y su historial.
+- **No ve** el listado de Peticiones, el dashboard ni los reportes.
 
 > Mensaje para la capacitación: "Tu trabajo es que ningún papel se quede sin subir. Lo que no se sube, no existe."
 

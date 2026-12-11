@@ -180,7 +180,7 @@ Para un camino alterno que debe verse pero sin competir con la acción principal
 
 ### Resoluciones `/resoluciones` (buscar caso + marcar cumplida)
 
-Pantalla sencilla para Capturista (y Admin): búsqueda primero, sin filtros. Sirve para atender a quien pregunta "¿cómo va mi queja?" y para marcar un caso como cumplido con su evidencia. Implementación: `app/(app)/resoluciones/page.tsx` + `components/resoluciones/` (`PanelCaso`, `estatus.tsx`) + `lib/busqueda-peticion.ts`.
+Pantalla sencilla para Capturista, Territorio (y Admin): búsqueda primero, sin filtros. Sirve para atender a quien pregunta "¿cómo va mi queja?" y para marcar un caso como cumplido con su evidencia. Implementación: `app/(app)/resoluciones/page.tsx` + `components/resoluciones/` (`PanelCaso`, `estatus.tsx`) + `lib/busqueda-peticion.ts`.
 
 - **Buscador grande** (`py-3.5`, ícono `Search` 18px a la izquierda, X para limpiar) con `autoFocus`. Busca por folio, nombre del ciudadano o remitente, teléfono (con 4+ dígitos), descripción, domicilio, municipio y "resuelto por". Sin acentos, y cada palabra puede estar en cualquier orden ("juan perez" encuentra "Pérez López, Juan"). El mismo buscador (`buscarPeticiones`) se usa en Peticiones, y también busca categoría, subcategoría y colonia.
 - **Pestañas** Todas / Pendientes / Cumplidas, con la misma anatomía que Usuarios y contadores sobre el resultado de la búsqueda. En Pendientes se ordena de la más vieja a la más nueva.

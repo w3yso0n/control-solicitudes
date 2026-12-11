@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
-import { getCurrentUser, puedeConsultar } from "@/lib/auth";
+import { getCurrentUser, puedeConsultar, puedeResolver } from "@/lib/auth";
 import { getLoteDocumentoByStorageKey } from "@/lib/services/lotes";
 import { absolutePathForStorageKey, mimeFromStorageKey } from "@/lib/uploads";
 import { NextRequest, NextResponse } from "next/server";
@@ -31,7 +31,8 @@ export async function GET(
     }
 
     if (esEvidencia) {
-      if (!puedeConsultar(user.role)) {
+      // Evidencia de cumplimiento: la ven consulta y quien resuelve (Territorio incluido).
+      if (!puedeConsultar(user.role) && !puedeResolver(user.role)) {
         return NextResponse.json({ error: "No autorizado" }, { status: 403 });
       }
     } else if (doc) {

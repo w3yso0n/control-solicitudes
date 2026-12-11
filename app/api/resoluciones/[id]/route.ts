@@ -1,20 +1,29 @@
-import { requireConsulta, requireResolucion } from "@/lib/auth";
+import {
+  getCurrentUser,
+  puedeConsultar,
+  puedeResolver,
+  requireResolucion,
+} from "@/lib/auth";
 import { getPeticionConsultaById } from "@/lib/services/peticiones";
 import { historialPeticion, marcarCumplida } from "@/lib/services/resoluciones";
 import { NextRequest, NextResponse } from "next/server";
 
 /**
  * Caso completo para el panel: petición + movimientos (Auditoría).
- * Lectura: cualquier rol de consulta (la candidata también ve el avance).
+ * Lectura: roles de consulta (la candidata también ve el avance) y quien
+ * puede resolver (Territorio lo abre desde la app para subir evidencia).
  */
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const authz = await requireConsulta();
-    if ("error" in authz) {
-      return NextResponse.json({ error: authz.error }, { status: authz.status });
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+    }
+    if (!puedeConsultar(user.role) && !puedeResolver(user.role)) {
+      return NextResponse.json({ error: "No autorizado" }, { status: 403 });
     }
     const id = (await params).id;
     const [peticion, historial] = await Promise.all([

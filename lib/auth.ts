@@ -86,8 +86,14 @@ export function puedeOperarCumplimiento(role: Rol): boolean {
 }
 
 /** Resoluciones: buscar casos y registrar cómo se resolvieron. */
+/** Resoluciones: buscar un caso, marcarlo cumplido y subir evidencia. */
 export function puedeResolver(role: Rol): boolean {
-  return role === "cuantiva" || role === "operador" || role === "admin";
+  return (
+    role === "territorio" ||
+    role === "cuantiva" ||
+    role === "operador" ||
+    role === "admin"
+  );
 }
 
 export function puedeVerCumplimientos(role: Rol): boolean {
