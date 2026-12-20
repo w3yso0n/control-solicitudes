@@ -255,6 +255,11 @@ export class RepoMemoria implements RepoTranscripcion {
       case "omitida":
         f.estado = "omitida";
         break;
+      case "error":
+        f.estado = "error";
+        f.ultimoError = cambio.motivo;
+        f[col] = null;
+        break;
       case "clasificada":
         f.estado = "por_transcribir";
         f.tipoDocumento = cambio.tipoDocumento;

@@ -417,3 +417,29 @@ describe("lote creado pero sin poder guardar su id", () => {
     assert.equal(envio.estatus, "revision");
   });
 });
+
+describe("archivo que no está en el disco donde corre el ciclo", () => {
+  it("queda en error (reintentable), no en captura manual, y no se envía a la API", async () => {
+    const t = armar();
+    const perdido = t.repo.agregarDoc(); // sin archivo en disco
+    const heic = t.doc("impreso:h", { mimeType: "image/heic" });
+    t.repo.encolar(perdido.id);
+    t.repo.encolar(heic.id);
+    await ciclo(t.deps);
+    const f = t.repo.filaDe(perdido.id)!;
+    assert.equal(f.estado, "error");
+    assert.match(f.ultimoError ?? "", /No se encontró el archivo/);
+    assert.equal(t.repo.filaDe(heic.id)?.estado, "manual", "HEIC sigue siendo manual");
+    assert.equal(t.api.llamadasMensaje, 0);
+    assert.equal(t.api.llamadasCrearBatch, 0);
+  });
+
+  it("también al preparar el lote de transcripción", async () => {
+    const t = armar();
+    const d = t.repo.agregarDoc();
+    t.repo.encolar(d.id, "por_transcribir", { modelo: "claude-sonnet-5-5", tipoDocumento: "impreso" });
+    await ciclo(t.deps);
+    assert.equal(t.repo.filaDe(d.id)?.estado, "error");
+    assert.equal(t.api.llamadasCrearBatch, 0);
+  });
+});

@@ -65,6 +65,13 @@ function setDeCambio(etapa: Etapa, cambio: Cambio): Record<string, unknown> {
         updatedAt: ahora,
         terminadoEn: ahora,
       };
+    case "error":
+      return {
+        estado: "error",
+        ultimoError: cambio.motivo,
+        ...setEnvio(etapa, null),
+        updatedAt: ahora,
+      };
     case "omitida":
       return {
         estado: "omitida",

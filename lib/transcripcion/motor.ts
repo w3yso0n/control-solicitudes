@@ -111,6 +111,11 @@ export type Cambio =
       resultado?: unknown;
     }
   | { tipo: "omitida" }
+  /**
+   * Problema del servidor, no del documento (p. ej. el archivo no está en el
+   * disco donde corre el ciclo): pasa a error para reintentarlo con el botón.
+   */
+  | { tipo: "error"; motivo: string }
   | {
       tipo: "clasificada";
       tipoDocumento: "impreso" | "manuscrito" | "mixto";
@@ -315,7 +320,7 @@ type ArchivoValido = { ruta: string; tamano: number; mime: string; esPdf: boolea
 async function revisarArchivo(
   c: Ciclo,
   cand: Candidato,
-): Promise<ArchivoValido | { motivo: string }> {
+): Promise<ArchivoValido | { motivo: string; reintentable?: boolean }> {
   const esPdf = cand.mimeType === "application/pdf";
   if (!esPdf && !c.cfg.mimeImagen.has(cand.mimeType)) {
     return {
@@ -328,7 +333,11 @@ async function revisarArchivo(
   const ruta = c.d.archivos.ruta(cand.storageKey);
   if (!ruta) return { motivo: "Ruta de archivo inválida." };
   const tamano = await c.d.archivos.tamano(ruta);
-  if (tamano === null) return { motivo: "No se encontró el archivo en el servidor." };
+  if (tamano === null) {
+    // Puede ser temporal (carpeta equivocada, disco sin montar, ciclo corrido
+    // en otra máquina): error reintentable, no captura manual.
+    return { motivo: "No se encontró el archivo en el servidor.", reintentable: true };
+  }
   if (tamano === 0) return { motivo: "El archivo está vacío." };
   const limite = esPdf ? c.cfg.maxBytesPdf : c.cfg.maxBytesImagen;
   if (tamano > limite) {
@@ -404,7 +413,11 @@ async function clasificarUno(
   }
   const archivo = await revisarArchivo(c, cand);
   if ("motivo" in archivo) {
-    await aplicar({ tipo: "manual", motivo: archivo.motivo });
+    await aplicar(
+      archivo.reintentable
+        ? { tipo: "error", motivo: archivo.motivo }
+        : { tipo: "manual", motivo: archivo.motivo },
+    );
     return "ok";
   }
 
@@ -521,10 +534,13 @@ async function prepararTranscripciones(
     }
     const archivo = await revisarArchivo(c, cand);
     if ("motivo" in archivo) {
-      await c.d.repo.cambiarEnCola("transcripcion", cand.filaId, {
-        tipo: "manual",
-        motivo: archivo.motivo,
-      });
+      await c.d.repo.cambiarEnCola(
+        "transcripcion",
+        cand.filaId,
+        archivo.reintentable
+          ? { tipo: "error", motivo: archivo.motivo }
+          : { tipo: "manual", motivo: archivo.motivo },
+      );
       continue;
     }
     listas.push({
