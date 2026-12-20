@@ -299,6 +299,120 @@ export const auditoria = pgTable(
   ],
 );
 
+/**
+ * Transcripción automática (Claude).
+ * Un envío = un batch de Anthropic (transcripción) o una tanda de llamadas
+ * normales (clasificación).
+ */
+export const transcripcionEnvios = pgTable(
+  "transcripcion_envios",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    etapa: text("etapa", { enum: ["clasificacion", "transcripcion"] }).notNull(),
+    /**
+     * batch: Message Batches API (transcripción). sincrono: tanda de llamadas
+     * normales a /v1/messages (clasificación con Haiku), sin batchId.
+     */
+    modo: text("modo", { enum: ["batch", "sincrono"] }).notNull().default("batch"),
+    modelo: text("modelo").notNull(),
+    /** Id del batch en Anthropic (msgbatch_...). Null mientras se prepara. */
+    batchId: text("batch_id"),
+    /**
+     * revision: no se puede confirmar si el batch se creó (red, tiempo
+     * agotado, 408, 5xx o caída a medio envío) o Anthropic respondió 404. Nunca
+     * se reenvía ni se asocia solo: un administrador decide si reenviar
+     * (posible costo doble) o pasar a captura manual.
+     */
+    estatus: text("estatus", {
+      enum: ["preparando", "en_proceso", "revision", "conciliado", "fallido"],
+    })
+      .notNull()
+      .default("preparando"),
+    solicitudes: integer("solicitudes").notNull().default(0),
+    exitosas: integer("exitosas").notNull().default(0),
+    fallidas: integer("fallidas").notNull().default(0),
+    creadoPor: uuid("creado_por").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    error: text("error"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    terminadoEn: timestamp("terminado_en"),
+  },
+  (table) => [
+    uniqueIndex("transcripcion_envios_batch_id_uidx").on(table.batchId),
+    index("transcripcion_envios_estatus_idx").on(table.estatus),
+  ],
+);
+
+/**
+ * Seguimiento y resultado de la transcripción por documento. Una fila por
+ * documento (único): así un documento nunca se encola ni se envía dos veces.
+ * Nunca escribe en `peticiones`: el texto se ofrece en la captura para
+ * revisión humana.
+ */
+export const transcripcionesDocumento = pgTable(
+  "transcripciones_documento",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    documentoId: uuid("documento_id")
+      .notNull()
+      .references(() => loteDocumentos.id, { onDelete: "cascade" }),
+    estado: text("estado", {
+      enum: [
+        "en_cola",
+        "clasificando",
+        "por_transcribir",
+        "transcribiendo",
+        "lista",
+        "manual",
+        "error",
+        "omitida",
+      ],
+    })
+      .notNull()
+      .default("en_cola"),
+    origen: text("origen", { enum: ["inicial", "automatico"] })
+      .notNull()
+      .default("inicial"),
+    tipoDocumento: text("tipo_documento", {
+      enum: ["impreso", "manuscrito", "mixto"],
+    }),
+    modeloTranscripcion: text("modelo_transcripcion"),
+    envioClasificacionId: uuid("envio_clasificacion_id").references(
+      () => transcripcionEnvios.id,
+      { onDelete: "set null" },
+    ),
+    envioTranscripcionId: uuid("envio_transcripcion_id").references(
+      () => transcripcionEnvios.id,
+      { onDelete: "set null" },
+    ),
+    intentos: integer("intentos").notNull().default(0),
+    confianza: text("confianza", { enum: ["alta", "media", "baja"] }),
+    /** Texto literal leído del documento. */
+    texto: text("texto"),
+    /** Campos sugeridos y dudas, tal como los devolvió el modelo. */
+    resultado: jsonb("resultado").$type<unknown>(),
+    motivoManual: text("motivo_manual"),
+    ultimoError: text("ultimo_error"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    terminadoEn: timestamp("terminado_en"),
+  },
+  (table) => [
+    uniqueIndex("transcripciones_documento_documento_id_uidx").on(
+      table.documentoId,
+    ),
+    index("transcripciones_documento_estado_idx").on(table.estado),
+    index("transcripciones_documento_envio_clas_idx").on(
+      table.envioClasificacionId,
+    ),
+    index("transcripciones_documento_envio_trans_idx").on(
+      table.envioTranscripcionId,
+    ),
+  ],
+);
+
 export const usersRelations = relations(users, ({ many }) => ({
   lotes: many(lotes),
   loteDocumentos: many(loteDocumentos),
@@ -349,3 +463,7 @@ export type PeticionRow = InferSelectModel<typeof peticiones>;
 export type NewPeticion = InferInsertModel<typeof peticiones>;
 export type EventoRow = InferSelectModel<typeof eventos>;
 export type AuditoriaRow = InferSelectModel<typeof auditoria>;
+export type TranscripcionEnvioRow = InferSelectModel<typeof transcripcionEnvios>;
+export type TranscripcionDocumentoRow = InferSelectModel<
+  typeof transcripcionesDocumento
+>;

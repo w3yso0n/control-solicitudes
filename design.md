@@ -199,3 +199,35 @@ Una sola pantalla para ver y atender todas las peticiones. `/cumplimientos` redi
 - Tabla: la fila completa abre el panel. Checkbox y teléfono/WhatsApp hacen `stopPropagation`. En Pendientes: columna "Asignado", selección múltiple + barra "Asignar a…" (operador/admin) y botón "Marcar cumplida" por fila.
 - Panel: `PanelCaso` con `captura` → pestañas internas "Avance" / "Datos de captura" (`components/peticiones/DatosCaptura.tsx`: escaneo ampliable, transcripción, todos los campos, WhatsApp). Pie con "Ver lote" / "Editar captura" para capturista y admin. Candidata: `soloLectura` (sin formulario, sin quitar/agregar evidencia, sin reclasificar).
 - El balance y el mapa de cumplidas viven en el Dashboard, no aquí.
+
+### Bandeja de captura: miniaturas y carga incremental
+
+Las miniaturas son la foto original (varios MB, no hay redimensionado en servidor). Para que no se formen detrás de descargas pesadas:
+
+- `MiniaturaImagen` (`components/cuantiva/MiniaturaImagen.tsx`): pide la imagen solo cuando está a 200px de la vista y como máximo 4 a la vez; aparece con fade `150ms ease-out` sobre fondo `bg-zinc-100`. No volver a `<img loading="lazy">` directo en listados largos.
+- Los lotes se pintan por tandas de 12; un centinela agrega la siguiente al acercarse al final y queda el enlace "Mostrar más lotes (N restantes)" como respaldo. Cambiar o limpiar filtros regresa a la primera tanda. Los filtros siguen trabajando sobre la lista completa.
+- `/api/uploads` responde con `Cache-Control: private, max-age=604800` + `ETag` (304): la vista previa y la captura reutilizan la imagen ya descargada.
+
+### Transcripción automática (control de administrador y sugerencia en captura)
+
+**Control en el encabezado de Bandeja** (`components/cuantiva/PanelTranscripcion.tsx`, solo `admin`; el servidor también lo exige):
+
+- Trigger discreto a la derecha del título: pill blanca con borde `zinc-200`, `text-xs`, punto de estado (magenta pulsando = leyendo, guinda = hay errores, emerald = al día, zinc = sin clave) y `ChevronDown` que rota.
+- Panel desplegable `rounded-2xl` `w-[23rem]`, motion global (120ms in / 450ms out, `pointer-events-none` al salir), Escape y clic fuera cierran.
+- Contenido: explicación corta (Haiku clasifica al momento; Sonnet/Opus leen por lotes), barra de avance guinda, seis contadores en `grid-cols-3` (En cola, Leyendo, Listas, A mano, Con error, Omitidas), cuántos pendientes faltan y cuántos ya capturados quedan fuera.
+- "Iniciar generación completa" pide confirmación inline (no modal) antes de enviar. "Actualizar avance" (secondary con `RefreshCw`) y "Reintentar errores (N)" (ghost, solo si hay errores).
+- Avisos informativos (ámbar, lista corta) separados de errores (guinda, `role="alert"`).
+- "Lotes por resolver" (caja `border-ambar/40 bg-ambar/10`): un renglón blanco por envío con documentos, modelo, id del lote si se conoce y motivo. Acciones "Pasar a captura manual" (secondary) y "Reenviar" (ghost), cada una con confirmación inline; la de reenviar advierte que puede duplicar el costo.
+- Lista corta de documentos para captura manual o con error, con enlace a su captura.
+- Mientras haya trabajo en curso revisa solo cada 2 min con la pestaña visible.
+
+**Estado en la miniatura** (solo documentos pendientes): chip `bg-white/95 text-[9px]` abajo a la izquierda: "En cola" zinc, "Leyendo" magenta, "Texto listo" sky, "A mano" ámbar, "Error" guinda. No compite con el punto magenta/verde de captura.
+
+**Sugerencia en la captura** (`components/cuantiva/SugerenciaTranscripcion.tsx`): bloque `border-sky-100 bg-sky-50/40` bajo el navegador de documentos, solo si el documento está pendiente y sin folio.
+
+- Se actualiza sola mientras está en proceso o aún sin resultado (30 s, con espera creciente si no hay fila o falla; pausa con la pestaña oculta). La línea de "en proceso" lo dice.
+- Encabezado colapsable (tipo de documento + confianza + "revísalo contra la imagen").
+- Dudas en caja ámbar. Valores con `[?]` o `[ilegible]` resaltados en ámbar.
+- Datos sugeridos (nombre, teléfono, domicilio, lo que pide) con botón "Usar" solo si el campo destino está vacío; si no, "Campo con texto". Nunca se reemplaza texto existente ni se confirma la captura.
+- "Usar en Transcripción" (pill guinda) deshabilitado si el campo ya tiene texto; "Copiar" como alternativa.
+- En proceso, manual o error: una sola línea informativa (zinc o ámbar), sin acciones.

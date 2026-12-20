@@ -198,6 +198,8 @@ export type LoteDocumentoDto = {
   peticionId: string | null;
   folio: string | null;
   peticion: CapturaPeticionDto | null;
+  /** Estado de la transcripción automática; null si nunca se encoló. */
+  transcripcionEstado?: EstadoTranscripcion | null;
 };
 
 export type LoteDto = {
@@ -301,4 +303,67 @@ export type CoincidenciaIdentidad = {
 export type DashboardDto = {
   peticiones: PeticionConsultaDto[];
   documentosPendientes: number;
+};
+
+/** Transcripción automática (Claude por lotes). */
+export type EstadoTranscripcion =
+  | "en_cola"
+  | "clasificando"
+  | "por_transcribir"
+  | "transcribiendo"
+  | "lista"
+  | "manual"
+  | "error"
+  | "omitida";
+
+export type TranscripcionDocumentoDto = {
+  documentoId: string;
+  estado: EstadoTranscripcion;
+  tipoDocumento: "impreso" | "manuscrito" | "mixto" | null;
+  confianza: "alta" | "media" | "baja" | null;
+  texto: string | null;
+  campos: {
+    nombre: string;
+    telefono: string;
+    telefonoAlterno: string;
+    domicilio: string;
+    municipio: string;
+    quienEntrega: string;
+    peticionResumen: string;
+  } | null;
+  dudas: string[];
+  motivoManual: string | null;
+  actualizadoEn: string;
+};
+
+export type ProblemaTranscripcionDto = {
+  documentoId: string;
+  loteId: string;
+  nombreArchivo: string;
+  estado: "manual" | "error";
+  motivo: string;
+};
+
+export type ResumenTranscripcionDto = {
+  configurada: boolean;
+  automatica: boolean;
+  conteos: Record<EstadoTranscripcion, number>;
+  /** Pendientes de captura que aún no entran a la cola. */
+  porGenerar: number;
+  /** Ya capturadas sin fila de transcripción: nunca se envían. */
+  capturadasExcluidas: number;
+  enviosActivos: number;
+  ultimaSincronizacion: string | null;
+  problemas: ProblemaTranscripcionDto[];
+  /** Envíos que un administrador debe resolver (lote sin confirmar o 404). */
+  porResolver: EnvioPorResolverDto[];
+};
+
+export type EnvioPorResolverDto = {
+  id: string;
+  modelo: string;
+  documentos: number;
+  batchId: string | null;
+  motivo: string;
+  creadoEn: string;
 };

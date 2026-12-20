@@ -53,6 +53,18 @@ export async function GET(
     }
 
     const size = fileStat.size;
+    // Los archivos nunca cambian (nombre UUID único): el navegador puede
+    // reutilizarlos sin volver a bajarlos. "private": requieren sesión.
+    const etag = `"${size.toString(16)}-${Math.floor(fileStat.mtimeMs).toString(16)}"`;
+    const cacheHeaders = {
+      "Cache-Control": "private, max-age=604800",
+      ETag: etag,
+      "Last-Modified": fileStat.mtime.toUTCString(),
+    };
+    const ifNoneMatch = request.headers.get("if-none-match");
+    if (ifNoneMatch && ifNoneMatch.split(",").some((t) => t.trim() === etag)) {
+      return new NextResponse(null, { status: 304, headers: cacheHeaders });
+    }
     const mimeType = doc?.mimeType ?? mimeFromStorageKey(storageKey);
     const nombreArchivo = doc?.nombreArchivo ?? storageKey.split("/").pop() ?? "evidencia";
     const disposition = `inline; filename="${encodeURIComponent(nombreArchivo)}"`;
@@ -98,6 +110,7 @@ export async function GET(
           "Content-Length": String(end - start + 1),
           "Content-Range": `bytes ${start}-${end}/${size}`,
           "Accept-Ranges": "bytes",
+          ...cacheHeaders,
           "X-Content-Type-Options": "nosniff",
           "Content-Disposition": disposition,
         },
@@ -110,6 +123,7 @@ export async function GET(
         "Content-Type": mimeType,
         "Content-Length": String(size),
         "Accept-Ranges": "bytes",
+        ...cacheHeaders,
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition": disposition,
       },

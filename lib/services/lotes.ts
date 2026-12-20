@@ -1,10 +1,18 @@
 import { MUNICIPIOS_GUERRERO } from "@/lib/geografia-guerrero";
 import { db } from "@/lib/db";
-import { loteDocumentos, lotes, peticiones, users } from "@/lib/db/schema";
+import {
+  loteDocumentos,
+  lotes,
+  peticiones,
+  transcripcionesDocumento,
+  users,
+} from "@/lib/db/schema";
 import { toCapturaDto } from "@/lib/services/peticiones";
 import { nombresEventosSugeridos } from "@/lib/services/config";
+import { encolarDocumentosNuevos } from "@/lib/services/transcripciones";
 import type {
   CapturaPeticionDto,
+  EstadoTranscripcion,
   LoteDocumentoDto,
   LoteDto,
 } from "@/lib/types";
@@ -59,6 +67,7 @@ function toPeticionDto(
 function toDocumentoDto(
   row: typeof loteDocumentos.$inferSelect,
   peticion: CapturaPeticionDto | null = null,
+  transcripcionEstado: EstadoTranscripcion | null = null,
 ): LoteDocumentoDto {
   return {
     id: row.id,
@@ -71,6 +80,7 @@ function toDocumentoDto(
     peticionId: row.peticionId ?? peticion?.id ?? null,
     folio: peticion?.folio ?? null,
     peticion,
+    transcripcionEstado,
   };
 }
 
@@ -106,9 +116,14 @@ async function documentosPorLoteIds(
     .select({
       doc: loteDocumentos,
       peticion: peticiones,
+      transcripcionEstado: transcripcionesDocumento.estado,
     })
     .from(loteDocumentos)
     .leftJoin(peticiones, eq(peticiones.documentoId, loteDocumentos.id))
+    .leftJoin(
+      transcripcionesDocumento,
+      eq(transcripcionesDocumento.documentoId, loteDocumentos.id),
+    )
     .where(inArray(loteDocumentos.loteId, loteIds));
 
   for (const row of rows) {
@@ -116,7 +131,7 @@ async function documentosPorLoteIds(
     const peticion = row.peticion
       ? toPeticionDto(row.peticion, row.doc.loteId)
       : null;
-    list.push(toDocumentoDto(row.doc, peticion));
+    list.push(toDocumentoDto(row.doc, peticion, row.transcripcionEstado ?? null));
     byLote.set(row.doc.loteId, list);
   }
   return byLote;
@@ -326,6 +341,10 @@ export async function createLote(userId: string, input: CreateLoteInput) {
     .select()
     .from(loteDocumentos)
     .where(eq(loteDocumentos.loteId, loteId));
+
+  // Operación automática (apagada salvo TRANSCRIPCION_AUTOMATICA=true): los
+  // documentos nuevos entran a la cola de transcripción por lotes.
+  await encolarDocumentosNuevos(documentos.map((d) => d.id));
 
   return {
     success: true as const,

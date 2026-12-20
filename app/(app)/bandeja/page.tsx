@@ -2,18 +2,38 @@
 
 import { esImagenPreview } from "@/components/cuantiva/DocumentoPreview";
 import { EliminarLoteButton } from "@/components/cuantiva/EliminarLoteButton";
+import { MiniaturaImagen } from "@/components/cuantiva/MiniaturaImagen";
+import { PanelTranscripcion } from "@/components/cuantiva/PanelTranscripcion";
 import { PreviewLoteBandeja } from "@/components/cuantiva/PreviewLoteBandeja";
 import { FilterCombobox } from "@/components/FilterCombobox";
 import { etiquetaEvento } from "@/components/territorio/EventoOrigenField";
 import { Button, Card } from "@/components/ui";
 import { MUNICIPIOS_GUERRERO } from "@/lib/geografia-guerrero";
 import { nombreMunicipio, tituloLote } from "@/lib/lote-titulo";
-import type { LoteDto } from "@/lib/types";
+import { useSession } from "@/lib/session";
+import type { EstadoTranscripcion, LoteDto } from "@/lib/types";
 import { FileText } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+/** Lotes que se pintan por tanda; al acercarse al final se agregan más. */
+const LOTES_POR_TANDA = 12;
+
+/** Etiqueta discreta del estado de transcripción en la miniatura (solo pendientes). */
+const ETIQUETA_TRANSCRIPCION: Partial<
+  Record<EstadoTranscripcion, { texto: string; clase: string }>
+> = {
+  en_cola: { texto: "En cola", clase: "text-zinc-500" },
+  clasificando: { texto: "Leyendo", clase: "text-magenta" },
+  por_transcribir: { texto: "Leyendo", clase: "text-magenta" },
+  transcribiendo: { texto: "Leyendo", clase: "text-magenta" },
+  lista: { texto: "Texto listo", clase: "text-sky-700" },
+  manual: { texto: "A mano", clase: "text-[#a05a10]" },
+  error: { texto: "Error", clase: "text-guinda" },
+};
 
 export default function CuantivaBandejaPage() {
+  const { rol } = useSession();
   const [lotes, setLotes] = useState<LoteDto[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -23,6 +43,8 @@ export default function CuantivaBandejaPage() {
     loteId: string;
     docId?: string;
   } | null>(null);
+  const [visibles, setVisibles] = useState(LOTES_POR_TANDA);
+  const centinela = useRef<HTMLDivElement>(null);
 
   const cargar = useCallback(async () => {
     setError("");
@@ -79,6 +101,22 @@ export default function CuantivaBandejaPage() {
     });
   }, [lotes, cveMun, evento]);
 
+  const hayMas = visibles < lotesFiltrados.length;
+  useEffect(() => {
+    const el = centinela.current;
+    if (!el || !hayMas) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibles((v) => v + LOTES_POR_TANDA);
+        }
+      },
+      { rootMargin: "400px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hayMas, visibles]);
+
   const hayFiltros = cveMun !== "" || evento !== "";
   const lotePreview = preview
     ? (lotes.find((lote) => lote.id === preview.loteId) ?? null)
@@ -87,12 +125,19 @@ export default function CuantivaBandejaPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.15em] text-guinda">
-          Operación
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
-          Bandeja de captura
-        </h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-guinda">
+              Operación
+            </p>
+            <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
+              Bandeja de captura
+            </h1>
+          </div>
+          {rol === "admin" ? (
+            <PanelTranscripcion onActualizado={() => void cargar()} />
+          ) : null}
+        </div>
         <p className="mt-1 text-sm text-zinc-500">
           Lotes cerrados, más antiguos primero. Clic en una miniatura para ver
           el archivo sin abrir el lote. El punto magenta está pendiente y el
@@ -103,7 +148,10 @@ export default function CuantivaBandejaPage() {
         <div className="w-full sm:max-w-xs">
           <FilterCombobox
             value={cveMun}
-            onChange={setCveMun}
+            onChange={(v) => {
+              setCveMun(v);
+              setVisibles(LOTES_POR_TANDA);
+            }}
             options={municipiosOpciones}
             placeholder="Todos los municipios"
             emptyLabel="Todos los municipios"
@@ -113,7 +161,10 @@ export default function CuantivaBandejaPage() {
         <div className="w-full sm:max-w-xs">
           <FilterCombobox
             value={evento}
-            onChange={setEvento}
+            onChange={(v) => {
+              setEvento(v);
+              setVisibles(LOTES_POR_TANDA);
+            }}
             options={eventosOpciones}
             placeholder="Todos los eventos"
             emptyLabel="Todos los eventos"
@@ -126,6 +177,7 @@ export default function CuantivaBandejaPage() {
             onClick={() => {
               setCveMun("");
               setEvento("");
+              setVisibles(LOTES_POR_TANDA);
             }}
             className="shrink-0 text-sm font-medium text-guinda transition-colors hover:underline"
           >
@@ -143,7 +195,7 @@ export default function CuantivaBandejaPage() {
           <p className="text-sm text-zinc-500">Cargando bandeja…</p>
         ) : null}
         {!cargando
-          ? lotesFiltrados.map((lote) => {
+          ? lotesFiltrados.slice(0, visibles).map((lote) => {
               const pend = lote.documentos.filter(
                 (d) => d.estatus === "pendiente",
               ).length;
@@ -191,13 +243,7 @@ export default function CuantivaBandejaPage() {
                         >
                           <span className="relative block h-24">
                             {esImagenPreview(doc.mimeType) ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={doc.url}
-                                alt=""
-                                loading="lazy"
-                                className="h-full w-full object-cover"
-                              />
+                              <MiniaturaImagen src={doc.url} />
                             ) : (
                               <span className="flex h-full w-full flex-col items-center justify-center bg-zinc-50 text-zinc-400">
                                 <FileText size={18} />
@@ -215,6 +261,17 @@ export default function CuantivaBandejaPage() {
                                   : "bg-magenta"
                               }`}
                             />
+                            {doc.estatus === "pendiente" &&
+                            doc.transcripcionEstado &&
+                            ETIQUETA_TRANSCRIPCION[doc.transcripcionEstado] ? (
+                              <span
+                                className={`absolute bottom-1.5 left-1.5 rounded-full bg-white/95 px-1.5 py-0.5 text-[9px] font-medium ${
+                                  ETIQUETA_TRANSCRIPCION[doc.transcripcionEstado]!.clase
+                                }`}
+                              >
+                                {ETIQUETA_TRANSCRIPCION[doc.transcripcionEstado]!.texto}
+                              </span>
+                            ) : null}
                           </span>
                           <span className="block truncate px-1.5 py-1 text-[11px] text-zinc-600">
                             {doc.nombreArchivo}
@@ -269,6 +326,17 @@ export default function CuantivaBandejaPage() {
               );
             })
           : null}
+        {!cargando && hayMas ? (
+          <div ref={centinela} className="flex justify-center py-2">
+            <button
+              type="button"
+              onClick={() => setVisibles((v) => v + LOTES_POR_TANDA)}
+              className="text-sm font-medium text-guinda transition-colors hover:underline"
+            >
+              Mostrar más lotes ({lotesFiltrados.length - visibles} restantes)
+            </button>
+          </div>
+        ) : null}
         {!cargando && lotes.length === 0 && !error ? (
           <p className="text-sm text-zinc-500">No hay lotes en bandeja.</p>
         ) : null}

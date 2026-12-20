@@ -18,6 +18,7 @@ const ACCIONES = [
   { id: "catalogo", label: "Catálogo" },
   { id: "geografia", label: "Geografía" },
   { id: "portal", label: "Portal ciudadano" },
+  { id: "transcripcion", label: "Transcripción automática" },
 ];
 
 function fechaHora(iso: string) {

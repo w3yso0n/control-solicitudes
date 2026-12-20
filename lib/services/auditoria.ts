@@ -19,7 +19,8 @@ export type AccionAuditoria =
   | "plantilla"
   | "catalogo"
   | "geografia"
-  | "portal";
+  | "portal"
+  | "transcripcion";
 
 export type AuditoriaDto = {
   id: string;

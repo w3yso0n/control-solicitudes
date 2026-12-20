@@ -3,6 +3,10 @@
 import { DocumentoPreview } from "@/components/cuantiva/DocumentoPreview";
 import { ModalDocumento } from "@/components/cuantiva/ModalDocumento";
 import {
+  SugerenciaTranscripcion,
+  type CampoDestino,
+} from "@/components/cuantiva/SugerenciaTranscripcion";
+import {
   UbicacionCaptura,
   type UbicacionCapturaValue,
 } from "@/components/cuantiva/UbicacionCaptura";
@@ -25,6 +29,7 @@ import {
 } from "@/lib/catalogos";
 import { derivarEscenarioAcuse } from "@/lib/acuse";
 import { parseCoord } from "@/lib/geo";
+import { aplicarSiVacio } from "@/lib/transcripcion/sugerencia";
 import { tituloLote } from "@/lib/lote-titulo";
 import type {
   Alcance,
@@ -292,6 +297,20 @@ export default function CapturaPage() {
 
   const doc = lote?.documentos.find((d) => d.id === docId);
 
+  // Transcripción automática: solo llena campos vacíos, nunca reemplaza.
+  // Usa el valor más reciente del estado (no el del render) por si la
+  // persona escribió entre el render y el clic.
+  const usarSugerencia = (campo: CampoDestino, valor: string) => {
+    const setters: Record<CampoDestino, React.Dispatch<React.SetStateAction<string>>> = {
+      transcripcion: setTranscripcion,
+      nombre: setNombre,
+      telefono: setTelefono,
+      domicilio: setDomicilio,
+      descripcion: setDescripcion,
+    };
+    setters[campo]((actual) => aplicarSiVacio(actual, valor));
+  };
+
   async function confirmar(e?: React.SyntheticEvent, forzar = false) {
     e?.preventDefault();
     if (!doc || enviando) return;
@@ -548,6 +567,14 @@ export default function CapturaPage() {
                 <ChevronRight size={20} />
               </button>
             </div>
+            {doc.estatus === "pendiente" && !folio ? (
+              <SugerenciaTranscripcion
+                key={doc.id}
+                docId={doc.id}
+                valores={{ transcripcion, nombre, telefono, domicilio, descripcion }}
+                onUsar={usarSugerencia}
+              />
+            ) : null}
             <div className="space-y-2">
               <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
                 ¿De quién es la solicitud?
