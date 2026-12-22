@@ -259,9 +259,16 @@ export async function* leerResultados(
   if (resto) yield JSON.parse(resto) as BatchResultLine;
 }
 
-/** Texto de la respuesta (primer bloque text). */
+/**
+ * Texto de la respuesta: el ÚLTIMO bloque text. Con salida estructurada, un
+ * bloque anterior puede traer JSON a medias (recomendación de la documentación
+ * de Sonnet 5.6).
+ */
 export function textoDeMensaje(
   content: { type: string; text?: string }[],
 ): string {
-  return content.find((b) => b.type === "text")?.text ?? "";
+  for (let i = content.length - 1; i >= 0; i--) {
+    if (content[i].type === "text") return content[i].text ?? "";
+  }
+  return "";
 }

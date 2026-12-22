@@ -28,18 +28,24 @@ afterEach(() => {
 });
 
 describe("enrutamiento de la clasificación", () => {
-  it("impreso a Sonnet, manuscrito y mixto a Opus (por defecto)", () => {
+  it("por defecto todo va a Sonnet 5.6 (sin Opus), conservando el tipo", () => {
     for (const v of VARIABLES) delete process.env[v];
     assert.deepEqual(decidirClasificacion(msg('{"tipo":"impreso","motivo":""}')), {
       tipo: "por_transcribir",
       tipoDocumento: "impreso",
-      modelo: "claude-sonnet-5-5",
+      modelo: "claude-sonnet-5-6",
     });
     for (const tipo of ["manuscrito", "mixto"]) {
       const d = decidirClasificacion(msg(`{"tipo":"${tipo}","motivo":""}`));
       assert.equal(d.tipo, "por_transcribir");
-      assert.equal(d.tipo === "por_transcribir" && d.modelo, "claude-opus-5-5");
+      assert.equal(d.tipo === "por_transcribir" && d.modelo, "claude-sonnet-5-6");
+      assert.equal(d.tipo === "por_transcribir" && d.tipoDocumento, tipo);
     }
+  });
+
+  it("sin ajustarse al formato (Sonnet 5.6): reintento limitado, no captura manual", () => {
+    assert.equal(decidirClasificacion(msg("", "schema_enforcement_failed")).tipo, "transitorio");
+    assert.equal(decidirTranscripcion(msg('{"legible":tr', "schema_enforcement_failed")).tipo, "transitorio");
   });
 
   it("las variables de entorno cambian el modelo de cada ruta", () => {
@@ -116,5 +122,20 @@ describe("fallos de batch y de llamada", () => {
       "transitorio",
     );
     assert.equal(decidirErrorLlamada(new Error("red")).tipo, "transitorio");
+  });
+});
+
+describe("lectura de la respuesta", () => {
+  it("toma el ÚLTIMO bloque de texto (uno anterior puede traer JSON a medias)", () => {
+    const d = decidirClasificacion({
+      content: [
+        { type: "text", text: '{"tipo":"impr' },
+        { type: "thinking", text: "" },
+        { type: "text", text: '{"tipo":"manuscrito","motivo":"a mano"}' },
+      ],
+      stop_reason: "end_turn",
+      model: "claude-haiku-5-5",
+    });
+    assert.equal(d.tipo === "por_transcribir" && d.tipoDocumento, "manuscrito");
   });
 });

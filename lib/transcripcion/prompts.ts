@@ -4,16 +4,20 @@
  * leer sin adivinar.
  */
 
-export const SISTEMA_CLASIFICACION = `Recibes la foto o el escaneo de un documento entregado por ciudadanos en Guerrero, México (peticiones, oficios, formatos, cartas).
+export const SISTEMA_CLASIFICACION = `Recibes una foto tomada de un lote de papeles entregados por ciudadanos en Guerrero, México. Solo interesan las PETICIONES: cartas, oficios, solicitudes, formatos o escritos donde alguien pide algo (una obra, un apoyo, un servicio, una gestión).
 
-Tu única tarea es decir cómo está escrito el contenido principal:
-- "impreso": el texto principal está a máquina o en computadora, aunque tenga firmas o algún dato corto a mano.
-- "manuscrito": el texto principal está escrito a mano.
-- "mixto": formato impreso con datos importantes llenados a mano (nombre, teléfono, petición).
-- "ilegible": es un documento, pero la imagen no permite leerlo (borrosa, cortada, muy oscura).
-- "no_es_documento": la imagen no es un documento con texto.
+Decide UNA opción:
+- "impreso": es una petición y su texto principal está a máquina o en computadora, aunque tenga firmas o algún dato corto a mano.
+- "manuscrito": es una petición escrita a mano.
+- "mixto": es un formato de petición impreso con datos importantes llenados a mano (nombre, teléfono, lo que se pide).
+- "ilegible": es una petición, pero la foto no permite leerla (borrosa, cortada, muy oscura).
+- "no_es_documento": NO es una petición. Aunque tenga texto, entra aquí todo lo que sea anexo o evidencia: credenciales o identificaciones (INE, pasaporte, CURP, licencia), fotos de lugares, calles, obras, objetos, vehículos o personas (aunque estén impresas en una hoja), mapas o capturas de pantalla, recibos, comprobantes, actas, listas de firmas sin texto de petición, hojas en blanco.
 
-No transcribas nada. En "motivo" explica en una frase corta por qué elegiste esa opción.`;
+Si en la misma hoja hay texto de petición y además fotos o una credencial, es petición (elige impreso, manuscrito o mixto).
+
+Fíjate solo en la hoja principal, la que está al frente y ocupa la foto. No cuenta el texto que se transparenta desde atrás ni el de otras hojas que asoman por los bordes o por debajo: si la hoja principal solo tiene fotos, un mapa o una credencial, es "no_es_documento" aunque se alcance a ver texto de otras hojas.
+
+No transcribas nada. En "motivo" explica en una frase corta qué es la imagen.`;
 
 export const ESQUEMA_CLASIFICACION = {
   type: "object",
@@ -31,7 +35,7 @@ export const ESQUEMA_CLASIFICACION = {
 export const SISTEMA_TRANSCRIPCION = `Recibes la foto o el escaneo de un documento entregado por ciudadanos en Guerrero, México: peticiones, oficios, formatos o cartas, impresos o escritos a mano.
 
 Transcribe el documento para que una persona lo revise y lo capture. Reglas:
-1. Copia el texto tal como está escrito, respetando ortografía, mayúsculas y saltos de línea razonables. No corrijas, no resumas y no completes el texto.
+1. En "texto" copia el documento COMPLETO, palabra por palabra y de principio a fin: encabezados, cuerpo, firmas, nombres, teléfonos y notas al margen. Respeta ortografía, mayúsculas y saltos de línea razonables. No corrijas, no resumas, no parafrasees y no completes. Nunca abrevies con "[...]", "etc." ni con una descripción de lo que dice: si es largo, cópialo entero. El único lugar para resumir es "peticion_resumen".
 2. Nunca inventes datos. Si una palabra o dígito no se lee con seguridad, escribe [ilegible] en su lugar, o tu mejor lectura seguida de [?].
 3. En "campos", copia solo lo que aparece en el documento. Si un dato no viene, deja la cadena vacía. No deduzcas el municipio ni la colonia si no están escritos.
 4. Teléfonos: solo dígitos, tal como se leen. Si algún dígito es dudoso, márcalo con [?] y agrégalo a "dudas".

@@ -12,21 +12,36 @@ export function modeloClasificacion(): string {
   return process.env.TRANSCRIPCION_MODELO_CLASIFICACION?.trim() || "claude-haiku-5-5";
 }
 
-/** Etapa 2 para hojas impresas. */
+/**
+ * Etapa 2 para hojas impresas. Sonnet 5.6: mismo precio que 5.5 y mejor. En
+ * la prueba con 29 hojas, Sonnet leyó casi igual que Opus a la mitad de costo.
+ */
 export function modeloImpreso(): string {
-  return process.env.TRANSCRIPCION_MODELO_IMPRESO?.trim() || "claude-sonnet-5-5";
+  return process.env.TRANSCRIPCION_MODELO_IMPRESO?.trim() || "claude-sonnet-5-6";
 }
 
 /** Etapa 2 para manuscritas o mixtas (las difíciles). */
 export function modeloManuscrito(): string {
-  return process.env.TRANSCRIPCION_MODELO_MANUSCRITO?.trim() || "claude-opus-5-5";
+  return process.env.TRANSCRIPCION_MODELO_MANUSCRITO?.trim() || "claude-sonnet-5-6";
 }
 
 export type Esfuerzo = "low" | "medium" | "high";
 
-export function esfuerzoTranscripcion(): Esfuerzo {
-  const v = process.env.TRANSCRIPCION_EFFORT?.trim();
-  return v === "low" || v === "high" ? v : "medium";
+function esfuerzo(nombre: string, porDefecto: Esfuerzo): Esfuerzo {
+  const v = process.env[nombre]?.trim();
+  return v === "low" || v === "medium" || v === "high" ? v : porDefecto;
+}
+
+/**
+ * Razonamiento por tipo de hoja. En la prueba, en impresas todas las
+ * combinaciones leyeron igual (el razonamiento medio no aportaba); en
+ * manuscritas el medio sí acertó más dígitos. Reemplaza a TRANSCRIPCION_EFFORT.
+ */
+export function esfuerzoImpreso(): Esfuerzo {
+  return esfuerzo("TRANSCRIPCION_EFFORT_IMPRESO", "low");
+}
+export function esfuerzoManuscrito(): Esfuerzo {
+  return esfuerzo("TRANSCRIPCION_EFFORT_MANUSCRITO", "medium");
 }
 
 /**
@@ -125,7 +140,8 @@ export function configMotorDesdeEntorno() {
     modeloClasificacion: modeloClasificacion(),
     modeloImpreso: modeloImpreso(),
     modeloManuscrito: modeloManuscrito(),
-    esfuerzo: esfuerzoTranscripcion(),
+    esfuerzoImpreso: esfuerzoImpreso(),
+    esfuerzoManuscrito: esfuerzoManuscrito(),
     concurrencia: concurrenciaClasificacion(),
     tandaClasificacion: TANDA_CLASIFICACION,
     intentosLlamada: INTENTOS_LLAMADA,

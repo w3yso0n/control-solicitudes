@@ -520,3 +520,77 @@ describe("fotos reducidas antes de mandarlas", () => {
     assert.equal(llamadas, 0);
   });
 });
+
+describe("razonamiento según el tipo de hoja", () => {
+  it("con el mismo modelo, un solo lote: impresas en bajo y manuscritas/mixtas en medio", async () => {
+    const t = armar({
+      modeloImpreso: "claude-sonnet-5-6",
+      modeloManuscrito: "claude-sonnet-5-6",
+      esfuerzoImpreso: "low",
+      esfuerzoManuscrito: "medium",
+    });
+    const impreso = t.doc("impreso:1");
+    const manuscrito = t.doc("manuscrito:2");
+    const mixto = t.doc("mixto:3");
+    for (const d of [impreso, manuscrito, mixto]) t.repo.encolar(d.id);
+    await ciclo(t.deps);
+    const lotes = [...t.api.batches.values()];
+    assert.equal(lotes.length, 1, "mismo modelo: un solo lote");
+    const esfuerzo = Object.fromEntries(
+      lotes[0].requests.map((r) => [
+        r.custom_id,
+        (r.params as unknown as { output_config: { effort: string } }).output_config.effort,
+      ]),
+    );
+    assert.equal(esfuerzo[impreso.id], "low");
+    assert.equal(esfuerzo[manuscrito.id], "medium");
+    assert.equal(esfuerzo[mixto.id], "medium");
+    assert.ok(lotes[0].requests.every((r) => r.params.model === "claude-sonnet-5-6"));
+  });
+
+  it("si no se sabe el tipo, usa el razonamiento de manuscritas (el seguro)", async () => {
+    const t = armar({ esfuerzoImpreso: "low", esfuerzoManuscrito: "medium" });
+    const d = t.doc("x:1");
+    t.repo.encolar(d.id, "por_transcribir", { modelo: "claude-sonnet-5-5", tipoDocumento: null });
+    await ciclo(t.deps);
+    const [lote] = [...t.api.batches.values()];
+    assert.equal(
+      (lote.requests[0].params as unknown as { output_config: { effort: string } }).output_config.effort,
+      "medium",
+    );
+  });
+});
+
+describe("respuesta que no se ajusta al formato (Sonnet 5.6)", () => {
+  it("en el lote: cuenta un intento y se reenvía; no se va a captura manual", async () => {
+    const t = armar();
+    const d = t.doc("impreso:a");
+    t.repo.encolar(d.id);
+    await ciclo(t.deps);
+    const [lote] = [...t.api.batches.values()];
+    t.api.terminar(lote.info.id, () => ({
+      type: "succeeded",
+      message: { content: [{ type: "text", text: '{"legible":tr' }], stop_reason: "schema_enforcement_failed", model: "claude-sonnet-5-6" },
+    }));
+    t.reloj.avanzar(UN_MIN);
+    await ciclo(t.deps);
+    const f = t.repo.filaDe(d.id)!;
+    assert.equal(f.intentos, 1);
+    assert.equal(f.estado, "transcribiendo", "salió en un lote nuevo");
+    assert.equal(t.api.llamadasCrearBatch, 2);
+  });
+
+  it("en la clasificación: cuenta intento y queda en cola, sin ir a manual", async () => {
+    const t = armar({ concurrencia: 1, tandaClasificacion: 1 });
+    const d = t.doc("impreso:a");
+    t.repo.encolar(d.id);
+    t.api.responderMensaje = async (_c, n) =>
+      n === 1
+        ? { content: [{ type: "text", text: "" }], stop_reason: "schema_enforcement_failed", model: "claude-haiku-5-5" }
+        : clasificacion("impreso");
+    await ciclo(t.deps);
+    const f = t.repo.filaDe(d.id)!;
+    assert.equal(f.intentos, 0, "al clasificar bien se reinicia el contador");
+    assert.equal(f.estado, "transcribiendo", "se reintentó en el mismo ciclo y siguió");
+  });
+});

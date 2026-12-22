@@ -209,9 +209,9 @@ export function PanelTranscripcion({ onActualizado }: { onActualizado?: () => vo
         >
           <p className="text-sm font-semibold text-zinc-900">Transcripción automática</p>
           <p className="mt-0.5 text-xs text-zinc-500">
-            Haiku clasifica al momento; Sonnet lee impresos y Opus
-            manuscritos por lotes (de minutos a 24 h). El texto se revisa en
-            la captura; nada se guarda solo.
+            Haiku descarta anexos y clasifica al momento; Sonnet lee el texto
+            por lotes (de minutos a 24 h). El texto se revisa en la captura;
+            nada se guarda solo.
           </p>
 
           {!resumen.configurada ? (

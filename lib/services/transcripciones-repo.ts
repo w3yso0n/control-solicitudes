@@ -179,6 +179,7 @@ export const repoDrizzle: RepoTranscripcion = {
         mimeType: loteDocumentos.mimeType,
         estatusDocumento: loteDocumentos.estatus,
         modelo: transcripcionesDocumento.modeloTranscripcion,
+        tipoDocumento: transcripcionesDocumento.tipoDocumento,
       })
       .from(transcripcionesDocumento)
       .innerJoin(loteDocumentos, eq(transcripcionesDocumento.documentoId, loteDocumentos.id))

@@ -160,6 +160,7 @@ export class RepoMemoria implements RepoTranscripcion {
           mimeType: d.mimeType,
           estatusDocumento: d.estatus,
           modelo: f.modelo,
+          tipoDocumento: f.tipoDocumento,
         };
       });
   }
@@ -510,7 +511,8 @@ export function configPrueba(extra: Partial<ConfigMotor> = {}): ConfigMotor {
     modeloClasificacion: "claude-haiku-5-5",
     modeloImpreso: "claude-sonnet-5-5",
     modeloManuscrito: "claude-opus-5-5",
-    esfuerzo: "medium",
+    esfuerzoImpreso: "low",
+    esfuerzoManuscrito: "medium",
     concurrencia: 4,
     tandaClasificacion: 40,
     intentosLlamada: 4,

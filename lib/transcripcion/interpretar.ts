@@ -14,9 +14,19 @@ export type DecisionClasificacion =
       tipoDocumento: "impreso" | "manuscrito" | "mixto";
       modelo: string;
     }
-  | { tipo: "manual"; motivo: string };
+  | { tipo: "manual"; motivo: string }
+  /** Respuesta inservible pero repetible (no cumplió el formato): reintento limitado. */
+  | { tipo: "transitorio"; motivo: string };
 
-/** Enrutamiento: impreso a Sonnet (por defecto), manuscrito y mixto a Opus. */
+/**
+ * Sonnet 5.6 puede terminar con este motivo cuando no logra ajustarse al
+ * esquema JSON: la salida viene incompleta. La documentación recomienda
+ * descartarla y reintentar unas pocas veces.
+ */
+export const SIN_FORMATO = "schema_enforcement_failed";
+const MOTIVO_SIN_FORMATO = "La respuesta no se ajustó al formato; se reintentará.";
+
+/** Enrutamiento por tipo: impreso y manuscrito/mixto a sus modelos configurados. */
 export function decidirClasificacion(
   msg: MensajeRespuesta,
   rutas: { impreso: string; manuscrito: string } = {
@@ -24,6 +34,7 @@ export function decidirClasificacion(
     manuscrito: modeloManuscrito(),
   },
 ): DecisionClasificacion {
+  if (msg.stop_reason === SIN_FORMATO) return { tipo: "transitorio", motivo: MOTIVO_SIN_FORMATO };
   if (msg.stop_reason === "refusal") {
     return { tipo: "manual", motivo: "El modelo no procesó este documento." };
   }
@@ -32,7 +43,7 @@ export function decidirClasificacion(
   if (c.tipo === "ilegible" || c.tipo === "no_es_documento") {
     return {
       tipo: "manual",
-      motivo: `${c.tipo === "ilegible" ? "Imagen ilegible" : "No parece un documento"}${
+      motivo: `${c.tipo === "ilegible" ? "Imagen ilegible" : "No es una petición (anexo o foto)"}${
         c.motivo ? `: ${c.motivo}` : "."
       }`,
     };
@@ -57,9 +68,11 @@ export type DecisionTranscripcion =
       confianza?: "alta" | "media" | "baja";
       texto?: string;
       resultado?: { campos: unknown; dudas: string[]; modelo: string };
-    };
+    }
+  | { tipo: "transitorio"; motivo: string };
 
 export function decidirTranscripcion(msg: MensajeRespuesta): DecisionTranscripcion {
+  if (msg.stop_reason === SIN_FORMATO) return { tipo: "transitorio", motivo: MOTIVO_SIN_FORMATO };
   if (msg.stop_reason === "refusal") {
     return { tipo: "manual", motivo: "El modelo no procesó este documento." };
   }

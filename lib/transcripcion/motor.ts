@@ -38,6 +38,7 @@ import {
   decidirErrorLlamada,
   decidirFalloBatch,
   decidirTranscripcion,
+  type DecisionClasificacion,
 } from "@/lib/transcripcion/interpretar";
 import { ejecutarConLimite } from "@/lib/transcripcion/pool";
 import {
@@ -93,6 +94,8 @@ export type Candidato = {
   mimeType: string;
   estatusDocumento: "pendiente" | "capturado";
   modelo: string | null;
+  /** Lo que decidió la clasificación (para elegir el razonamiento). */
+  tipoDocumento: "impreso" | "manuscrito" | "mixto" | null;
 };
 
 type Confianza = "alta" | "media" | "baja";
@@ -190,7 +193,10 @@ export type ConfigMotor = {
   modeloClasificacion: string;
   modeloImpreso: string;
   modeloManuscrito: string;
-  esfuerzo: "low" | "medium" | "high";
+  /** Razonamiento para impresas (en la prueba, bajo bastó). */
+  esfuerzoImpreso: "low" | "medium" | "high";
+  /** Razonamiento para manuscritas y mixtas (las difíciles). */
+  esfuerzoManuscrito: "low" | "medium" | "high";
   concurrencia: number;
   tandaClasificacion: number;
   intentosLlamada: number;
@@ -385,17 +391,25 @@ export function paramsClasificacion(bloque: Record<string, unknown>, cfg: Config
   };
 }
 
+/** Razonamiento según el tipo; si no se sabe, el de manuscritas (el seguro). */
+export function esfuerzoPara(
+  tipo: Candidato["tipoDocumento"],
+  cfg: ConfigMotor,
+): ConfigMotor["esfuerzoImpreso"] {
+  return tipo === "impreso" ? cfg.esfuerzoImpreso : cfg.esfuerzoManuscrito;
+}
+
 export function paramsTranscripcion(
   bloque: Record<string, unknown>,
   modelo: string,
-  cfg: ConfigMotor,
+  esfuerzo: ConfigMotor["esfuerzoImpreso"],
 ) {
   return {
     model: modelo,
     max_tokens: 16000,
     system: SISTEMA_TRANSCRIPCION,
     output_config: {
-      effort: cfg.esfuerzo,
+      effort: esfuerzo,
       format: { type: "json_schema", schema: ESQUEMA_TRANSCRIPCION },
     },
     messages: [
@@ -453,12 +467,9 @@ async function clasificarUno(
       impreso: c.cfg.modeloImpreso,
       manuscrito: c.cfg.modeloManuscrito,
     });
-    await aplicar(
-      decision.tipo === "manual"
-        ? { tipo: "manual", motivo: decision.motivo }
-        : { tipo: "clasificada", tipoDocumento: decision.tipoDocumento, modelo: decision.modelo },
-    );
-    return "ok";
+    const cambio = cambioDeClasificacion(decision, c.cfg);
+    await aplicar(cambio);
+    return cambio.tipo === "transitorio" ? "fallo" : "ok";
   } catch (error) {
     const dec = decidirErrorLlamada(error);
     if (dec.tipo === "config") {
@@ -560,7 +571,11 @@ async function prepararTranscripciones(
       filaId: cand.filaId,
       ...preparar({
         custom_id: cand.documentoId,
-        params: paramsTranscripcion(bloqueArchivo(archivo, MARCA_DATOS), modelo, c.cfg),
+        params: paramsTranscripcion(
+          bloqueArchivo(archivo, MARCA_DATOS),
+          modelo,
+          esfuerzoPara(cand.tipoDocumento, c.cfg),
+        ),
         archivo: { ruta: archivo.ruta, tamano: archivo.tamano },
       }),
     });
@@ -760,15 +775,18 @@ function cambioDeResultado(c: Ciclo, etapa: Etapa, linea: BatchResultLine): Camb
       : { tipo: "transitorio", motivo: dec.motivo, maxIntentos: c.cfg.maxIntentos };
   }
   if (etapa === "clasificacion") {
-    const dec = decidirClasificacion(r.message, {
-      impreso: c.cfg.modeloImpreso,
-      manuscrito: c.cfg.modeloManuscrito,
-    });
-    return dec.tipo === "manual"
-      ? { tipo: "manual", motivo: dec.motivo }
-      : { tipo: "clasificada", tipoDocumento: dec.tipoDocumento, modelo: dec.modelo };
+    return cambioDeClasificacion(
+      decidirClasificacion(r.message, {
+        impreso: c.cfg.modeloImpreso,
+        manuscrito: c.cfg.modeloManuscrito,
+      }),
+      c.cfg,
+    );
   }
   const dec = decidirTranscripcion(r.message);
+  if (dec.tipo === "transitorio") {
+    return { tipo: "transitorio", motivo: dec.motivo, maxIntentos: c.cfg.maxIntentos };
+  }
   return dec.tipo === "lista"
     ? { tipo: "lista", texto: dec.texto, confianza: dec.confianza, resultado: dec.resultado }
     : {
@@ -778,6 +796,14 @@ function cambioDeResultado(c: Ciclo, etapa: Etapa, linea: BatchResultLine): Camb
         confianza: dec.confianza ?? null,
         resultado: dec.resultado ?? null,
       };
+}
+
+function cambioDeClasificacion(dec: DecisionClasificacion, cfg: ConfigMotor): Cambio {
+  if (dec.tipo === "manual") return { tipo: "manual", motivo: dec.motivo };
+  if (dec.tipo === "transitorio") {
+    return { tipo: "transitorio", motivo: dec.motivo, maxIntentos: cfg.maxIntentos };
+  }
+  return { tipo: "clasificada", tipoDocumento: dec.tipoDocumento, modelo: dec.modelo };
 }
 
 /**

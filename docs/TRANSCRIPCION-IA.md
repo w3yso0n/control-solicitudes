@@ -5,7 +5,7 @@ Lee las fotos de la Bandeja y deja el texto como sugerencia en la pantalla de ca
 ## Flujo
 
 1. **Clasificación** (Haiku 5.5, **API normal** `POST /v1/messages`, al instante): impreso, manuscrito, mixto, ilegible o no es documento. Concurrencia acotada, límite de tiempo por llamada, 429/retry-after y reintentos.
-2. **Transcripción** (**Message Batches API** `POST /v1/messages/batches`, 50 % más barato): impresos con `TRANSCRIPCION_MODELO_IMPRESO` (por defecto Sonnet 5.5), manuscritos y mixtos con `TRANSCRIPCION_MODELO_MANUSCRITO` (por defecto Opus 5.5).
+2. **Transcripción** (**Message Batches API** `POST /v1/messages/batches`, 50 % más barato): por defecto **Sonnet 5.6** para todo: impresos con razonamiento bajo y manuscritos y mixtos con razonamiento medio (ver variables). Los anexos (credenciales, fotos, mapas) ya no llegan aquí: Haiku los descarta.
 3. **Conciliación**: cada resultado se aplica a su documento por `custom_id` (= id del documento). Ilegibles, rechazados o sin lectura suficiente quedan "A mano".
 
 Un documento clasificado sale a transcripción **en el mismo ciclo**: solo hay una espera de batch (normalmente menos de 1 h, máximo 24 h).
@@ -75,15 +75,18 @@ Antes de mandar una foto a Haiku o al batch se reduce a **1600 px en el lado lar
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Clave de la API. Nunca se envía al cliente ni se registra. | (requerida) |
 | `TRANSCRIPCION_MODELO_CLASIFICACION` | Etapa 1 | `claude-haiku-5-5` |
-| `TRANSCRIPCION_MODELO_IMPRESO` | Etapa 2, impresos | `claude-sonnet-5-5` |
-| `TRANSCRIPCION_MODELO_MANUSCRITO` | Etapa 2, manuscritos y mixtos | `claude-opus-5-5` |
-| `TRANSCRIPCION_EFFORT` | `low`, `medium` o `high` en la etapa 2 | `medium` |
+| `TRANSCRIPCION_MODELO_IMPRESO` | Etapa 2, impresos | `claude-sonnet-5-6` |
+| `TRANSCRIPCION_MODELO_MANUSCRITO` | Etapa 2, manuscritos y mixtos | `claude-sonnet-5-6` |
+| `TRANSCRIPCION_EFFORT_IMPRESO` | Razonamiento en impresos: `low`, `medium` o `high` | `low` |
+| `TRANSCRIPCION_EFFORT_MANUSCRITO` | Razonamiento en manuscritos y mixtos | `medium` |
 | `TRANSCRIPCION_CLASIFICACION_CONCURRENCIA` | Llamadas simultáneas a Haiku (1–16) | `4` |
 | `TRANSCRIPCION_MAX_MB_POR_LOTE` | Tope de cada batch de transcripción (16–240 MB) | `120` |
 | `TRANSCRIPCION_AUTOMATICA` | `true` activa la operación automática | apagada |
 | `CRON_SECRET` | Secreto del endpoint de cron | (requerido para cron) |
 
-Para usar Opus también en impresos (esquema Haiku + Opus puro): `TRANSCRIPCION_MODELO_IMPRESO=claude-opus-5-5`.
+La variable anterior `TRANSCRIPCION_EFFORT` ya no se usa: quitarla del servidor. La configuración por defecto (Haiku clasifica; Sonnet 5.6 lee impresos en `low` y manuscritos en `medium`) sale de la prueba con 29 hojas (`pruebatranscript/resultados/PRUEBA2-COMPARACION.md`): ~105 USD por 10,000 fotos. Para máxima calidad en letra a mano: `TRANSCRIPCION_MODELO_MANUSCRITO=claude-opus-5-6` (Opus actual, el doble de caro).
+
+Sonnet 5.6 puede terminar una respuesta con `schema_enforcement_failed` (no logró ajustarse al formato JSON). Se trata como falla temporal: cuenta un intento y se reintenta; con 3 intentos pasa a error. El JSON siempre se lee del último bloque de texto.
 
 ## Operación
 
