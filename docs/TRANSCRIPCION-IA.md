@@ -57,7 +57,17 @@ Con la operación automática apagada (estado actual), el ciclo no encola nada: 
 - Límite real de la API: 256 MB o 100,000 solicitudes por batch.
 - El cuerpo se arma **en streaming** con Content-Length exacto: se lee y codifica un archivo a la vez, así que la memoria no crece con el tamaño del batch.
 - Tope por defecto: **120 MB** por batch (`TRANSCRIPCION_MAX_MB_POR_LOTE`, de 16 a 240) y 2,000 solicitudes. Además, cada batch se ajusta al tiempo que queda en el ciclo según la velocidad de subida medida (empieza suponiendo 1 MB/s).
-- Las fotos se envían con su resolución original (no hay redimensionado en el servidor); la API las reduce a su resolución máxima de todos modos.
+- Las fotos se reducen antes de enviarse (ver "Fotos reducidas"); el tamaño de cada solicitud se calcula sobre la versión reducida.
+
+## Fotos reducidas (ahorro de tokens)
+
+Antes de mandar una foto a Haiku o al batch se reduce a **1600 px en el lado largo**, en JPEG calidad 85, y se **endereza según su orientación EXIF** (la API no lee esos metadatos, así que una foto tomada de lado llegaba de lado). Implementación: `lib/transcripcion/reducir-imagen.ts`.
+
+- Una foto de celular completa cuesta hasta ~4,800 tokens de entrada; a 1600 px, ~2,400. Las hojas de prueba (1060 a 1600 px) se leyeron bien a ese tamaño.
+- Usa `sharp`, que viene con Next como dependencia opcional: no se instala nada aparte. Si en el servidor no está disponible, o una imagen no se puede procesar, se manda la original (como antes) y queda un aviso en el log del servidor.
+- El límite de 7.5 MB se aplica a lo que de verdad se envía: fotos originales más grandes ahora sí se pueden leer.
+- Los PDF no se reducen.
+- La versión reducida se guarda en una caché temporal (`<carpeta temporal del sistema>/cuantiva-transcripcion`) para no reducir dos veces la misma foto entre clasificación y transcripción. Se limpia sola (archivos de más de 2 días, revisión como mucho una vez por hora). Borrarla no pierde nada: se regenera.
 
 ## Variables de entorno (solo servidor)
 
@@ -106,6 +116,7 @@ Cubren:
 
 - **Motor** (`motor.test.ts`, repositorio en memoria con la misma semántica condicionada que el de Postgres, API simulada que consume el cuerpo en streaming, reloj controlado): flag apagado/encendido, barrido idempotente y recuperación de encolados fallidos, flujo completo con enrutamiento, concurrencia de Haiku y candado con dos ciclos simultáneos, 429/retry-after, 401, caídas a media tanda y a medio envío, 404 aislado, 5xx/red al crear (revisión, sin reenvío), varios lotes con los mismos ids (sin asociación ni reenvío), lote creado con falla al guardar su id (sin reenvío en ciclos posteriores), respuesta ilegible, falla local del cuerpo, resolución manual, resultados expirados o rechazados.
 - **Sugerencia** (`sugerencia.test.ts`): refresco en proceso, error inicial, pestaña oculta/visible, fila que aparece después de null, espera creciente con tope, detener; vista renderizada con campos vacíos y escritos (nunca se ofrece reemplazar).
+- **Reducción de fotos** (`reducir-imagen.test.ts`, con `sharp` real sobre imágenes generadas): tamaño final, orientación EXIF, no agranda, caché, fallas (sin sharp o imagen dañada) y limpieza; en el motor, que Haiku y el batch reciben la versión reducida y que sin reducción se manda la original.
 - **Piezas**: reintentos y retry-after, compuerta compartida, pool con presupuesto, cuerpo en streaming (Content-Length exacto, base64, cambio de tamaño), empaquetado FIFO, cliente HTTP (endpoints, cabeceras, 429/529/5xx/401/404, red, la clave nunca aparece en errores) y enrutamiento por tipo.
 
 No cubren: las sentencias SQL reales de `lib/services/transcripciones-repo.ts` (el repositorio en memoria reproduce su semántica, no su SQL), las rutas de API, el panel de administración y la API real de Anthropic.

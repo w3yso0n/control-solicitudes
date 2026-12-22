@@ -30,6 +30,7 @@ import {
   obtenerBatch,
 } from "@/lib/transcripcion/anthropic";
 import { automaticaActiva, configMotorDesdeEntorno } from "@/lib/transcripcion/config";
+import { crearReductor } from "@/lib/transcripcion/reducir-imagen";
 import {
   ejecutarCiclo,
   resolverEnvioEnRevision,
@@ -57,6 +58,10 @@ const ESTADOS: EstadoTranscripcion[] = [
   "omitida",
 ];
 
+/** Reduce fotos a 1600 px (caché temporal en disco, compartida por el proceso). */
+const reductor = crearReductor();
+let ultimaLimpieza = 0;
+
 function depsReales(): DepsMotor {
   return {
     repo: repoDrizzle,
@@ -71,6 +76,7 @@ function depsReales(): DepsMotor {
         }
       },
       leer: (ruta) => readFile(ruta),
+      reducir: (ruta) => reductor.reducir(ruta),
     },
     config: configMotorDesdeEntorno(),
     log: (m) => console.error(m),
@@ -188,6 +194,11 @@ export async function sincronizarTranscripciones(opts: {
       avisos: [],
       encolados: 0,
     };
+  }
+  // Limpieza de la caché de fotos reducidas, como mucho una vez por hora.
+  if (Date.now() - ultimaLimpieza > 60 * 60 * 1000) {
+    ultimaLimpieza = Date.now();
+    void reductor.limpiar();
   }
   return ejecutarCiclo(depsReales(), opts);
 }

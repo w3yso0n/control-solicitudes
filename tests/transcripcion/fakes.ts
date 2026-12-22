@@ -335,6 +335,9 @@ export class ArchivosMemoria implements ArchivosTranscripcion {
   async tamano(ruta: string) {
     return this.datos.get(ruta)?.length ?? null;
   }
+  /** Si se define, simula la reducción de imágenes (devuelve otra ruta). */
+  reducir?: (ruta: string, mime: string) => Promise<{ ruta: string; tamano: number; mime: string } | null>;
+
   async leer(ruta: string) {
     const b = this.datos.get(ruta);
     if (!b) throw new Error("no existe");

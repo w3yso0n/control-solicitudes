@@ -443,3 +443,80 @@ describe("archivo que no está en el disco donde corre el ciclo", () => {
     assert.equal(t.api.llamadasCrearBatch, 0);
   });
 });
+
+describe("fotos reducidas antes de mandarlas", () => {
+  /** La versión reducida vive en otra ruta con otro contenido. */
+  function conReductor(t: ReturnType<typeof armar>) {
+    t.archivos.reducir = async (ruta) => {
+      const original = t.archivos.datos.get(ruta);
+      if (!original) return null;
+      const reducida = Buffer.from(`${original.toString("utf8")}|reducida`);
+      const destino = `${ruta}.reducida.jpg`;
+      t.archivos.datos.set(destino, reducida);
+      return { ruta: destino, tamano: reducida.length, mime: "image/jpeg" };
+    };
+  }
+
+  it("Haiku y el lote reciben la versión reducida, como JPEG", async () => {
+    const t = armar();
+    conReductor(t);
+    const d = t.doc("impreso:a", { mimeType: "image/png" });
+    t.repo.encolar(d.id);
+    const vistos: string[] = [];
+    t.api.responderMensaje = async (contenido) => {
+      vistos.push(contenido);
+      return clasificacion("impreso");
+    };
+    await ciclo(t.deps);
+    assert.deepEqual(vistos, ["impreso:a|reducida"]);
+    const [lote] = [...t.api.batches.values()];
+    assert.equal(lote.requests.length, 1);
+    const bloque = (lote.requests[0].params as unknown as {
+      messages: { content: { source: { media_type: string; data: string } }[] }[];
+    }).messages[0].content[0].source;
+    assert.equal(bloque.media_type, "image/jpeg");
+    assert.equal(Buffer.from(bloque.data, "base64").toString("utf8"), "impreso:a|reducida");
+  });
+
+  it("una foto original enorme se puede leer si la reducida cabe en el límite", async () => {
+    const t = armar({ maxBytesImagen: 1000 });
+    conReductor(t);
+    const d = t.doc("x".repeat(5000)); // original de 5000 bytes, sobre el límite
+    t.repo.encolar(d.id);
+    t.api.responderMensaje = async () => clasificacion("manuscrito");
+    t.archivos.reducir = async (ruta) => {
+      const destino = `${ruta}.r.jpg`;
+      t.archivos.datos.set(destino, Buffer.from("chica"));
+      return { ruta: destino, tamano: 5, mime: "image/jpeg" };
+    };
+    await ciclo(t.deps);
+    assert.equal(t.repo.filaDe(d.id)?.estado, "transcribiendo");
+  });
+
+  it("si no se puede reducir, se manda la original (como antes)", async () => {
+    const t = armar();
+    t.archivos.reducir = async () => null;
+    const d = t.doc("impreso:a");
+    t.repo.encolar(d.id);
+    const vistos: string[] = [];
+    t.api.responderMensaje = async (contenido) => {
+      vistos.push(contenido);
+      return clasificacion("impreso");
+    };
+    await ciclo(t.deps);
+    assert.deepEqual(vistos, ["impreso:a"]);
+    assert.equal(t.repo.filaDe(d.id)?.estado, "transcribiendo");
+  });
+
+  it("los PDF no se reducen", async () => {
+    const t = armar();
+    let llamadas = 0;
+    t.archivos.reducir = async () => {
+      llamadas++;
+      return null;
+    };
+    t.repo.encolar(t.doc("impreso:pdf", { mimeType: "application/pdf" }).id);
+    await ciclo(t.deps);
+    assert.equal(llamadas, 0);
+  });
+});

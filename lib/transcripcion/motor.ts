@@ -178,6 +178,11 @@ export interface ArchivosTranscripcion {
   /** Tamaño en bytes, o null si no existe. */
   tamano(ruta: string): Promise<number | null>;
   leer(ruta: string): Promise<Buffer>;
+  /**
+   * Opcional: versión reducida de una imagen (lado largo limitado, JPEG,
+   * orientación corregida) para gastar menos tokens. null = usar la original.
+   */
+  reducir?(ruta: string, mime: string): Promise<{ ruta: string; tamano: number; mime: string } | null>;
 }
 
 export type ConfigMotor = {
@@ -339,13 +344,21 @@ async function revisarArchivo(
     return { motivo: "No se encontró el archivo en el servidor.", reintentable: true };
   }
   if (tamano === 0) return { motivo: "El archivo está vacío." };
+
+  // Imágenes: se manda una versión reducida si se puede (menos tokens).
+  // El límite de tamaño se aplica a lo que de verdad se envía.
+  let final = { ruta, tamano, mime: cand.mimeType };
+  if (!esPdf && c.d.archivos.reducir) {
+    const reducida = await c.d.archivos.reducir(ruta, cand.mimeType);
+    if (reducida) final = reducida;
+  }
   const limite = esPdf ? c.cfg.maxBytesPdf : c.cfg.maxBytesImagen;
-  if (tamano > limite) {
+  if (final.tamano > limite) {
     return {
       motivo: `Archivo demasiado grande para lectura automática (más de ${Math.round(limite / 1_000_000)} MB).`,
     };
   }
-  return { ruta, tamano, mime: cand.mimeType, esPdf };
+  return { ...final, esPdf };
 }
 
 function bloqueArchivo(a: ArchivoValido, data: string): Record<string, unknown> {
